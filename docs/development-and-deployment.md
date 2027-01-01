@@ -22,12 +22,27 @@ integration/browser coverage before review. Use the disposable loopback database
 and fixture sessions described in [testing](testing.md); local tests never need
 production OAuth, database or ingestion credentials. `npm run preview` builds and runs through Workerd without deploying remotely.
 
-GitHub Actions runs these jobs on PRs and pushes to `develop`/`main`:
+GitHub Actions runs these jobs:
 
-| Job     | Required coverage                                                                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `check` | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
-| `e2e`   | Disposable migrated/seeded SQL integration, Chromium browser/HTTP tests, development hydration and isolated local R2 upload coverage             |
+| Job                  | Runs on                                  | Required coverage                                                                                                                                |
+| -------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check`              | Every PR, and pushes to `develop`/`main` | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
+| `sql`                | Every PR, and pushes to `develop`/`main` | SQL integration against a disposable migrated and seeded database                                                                                |
+| `e2e`                | PRs into `main`                          | Chromium browser/HTTP tests, direct analytics, development hydration and isolated local R2 upload coverage                                       |
+| `release-provenance` | PRs into `main`                          | The source is this repository's `develop`, and staging has verified that exact revision                                                          |
+
+The browser suites run on release PRs only, to save runner time. A PR into `develop`
+therefore merges and reaches staging without them: run the specs near your change
+locally first (see [testing](testing.md)). A failure found on the release PR is fixed
+through a new PR into `develop`. Every push to `develop` while a release PR is open
+runs the suites again, so open it when the release is ready.
+
+`e2e` is the combined result of the `e2e-suite` matrix in
+[`release.yml`](../.github/workflows/release.yml): three shards of the browser `reads`
+project, `writes` and `runtimes`. They run at the same time, each with its own runner,
+database and build. Branch rules and production deploys look for `e2e` only, so suites
+can be added or resharded without changing repository settings. Actions are pinned to
+commit SHAs; Dependabot updates the SHA and its version comment together.
 
 Audit reports findings without blocking the job. Quality jobs cancel superseded
 runs. Test output, skips and retries determine what was verified; a green local
@@ -60,7 +75,29 @@ Staging retains its existing isolated Neon, KV, D1 and R2 resources; their legac
 resource names do not select or deploy a Worker. See the
 [migration specification](workers-previews-migration-spec.md).
 
-Deployment runs only after `check` and `e2e` pass and the repository/organization
+Before changing anything remote, the deploy job makes two checks:
+
+- **Release evidence** (`main` only, `scripts/verify-release.mjs`): the commit is a
+  two-parent merge, its content is identical to the merged `develop` revision, and the
+  latest staging deployment and the latest `e2e` run of that revision succeeded. Squash, rebase and direct
+  pushes do not deploy. A staging deployment that succeeded and was then replaced by
+  a newer one still counts; a failed rerun does not.
+- **Migrations** (`scripts/verify-migrations.mjs`): every migration in the revision is
+  applied to the target database with the same SQL. It reads history in a read-only
+  transaction and never migrates. It needs the `MIGRATION_CHECK_DATABASE_URL` secret
+  in each GitHub environment, and only warns while that is missing.
+
+Use a separate database login for that secret, limited to reading migration history.
+Run this on each database with its own password, then store the direct (not pooled)
+connection string for the login as the secret:
+
+```sql
+create role migration_check login password '<generated>';
+grant usage on schema drizzle to migration_check;
+grant select on drizzle.__drizzle_migrations to migration_check;
+```
+
+Deployment runs only after `check` and `sql` pass and the repository/organization
 variable `CLOUDFLARE_DEPLOY_ENABLED` equals `true`. An environment-scoped copy
 cannot enable this job condition. Each GitHub environment supplies its own
 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANALYTICS_ENABLED` and
@@ -240,9 +277,11 @@ Keep release readiness evidence in the PR so it stays tied to the revision.
 - A pull request with at least one eligible reviewer's approval; the author cannot
   approve their own PR.
 - Dismiss stale approvals after new commits, and resolve all review conversations.
-- Passing GitHub Actions `check` and `e2e` checks with the branch up to date.
+- Passing GitHub Actions `check`, `sql` and `e2e` checks with the branch up to date.
 - A successful deployment to the GitHub `Preview` environment for the release
   revision before merging. A local preview or PR build is not that deployment.
+  `release-provenance` checks this on the PR; if it ran before staging finished,
+  rerun it. Merge with a merge commit, or the production deploy stops.
 - Block force pushes and branch deletion.
 
 These protections are GitHub repository settings, separate from the checked-in
