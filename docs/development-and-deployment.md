@@ -59,6 +59,10 @@ back other updates. GitHub raises security updates against the default branch
 whatever `target-branch` says: retarget those PRs to `develop`, recheck the diff,
 and promote through the develop-to-main release PR.
 
+TypeScript 7 is held back by an `ignore` rule there until `typescript-eslint` supports
+it. Dependabot reads its configuration from the default branch, so a change to that
+file takes effect only once it is released to `main`.
+
 Versions in `overrides` (`package.json`) are not raised by Dependabot. Recheck them
 when an advisory names one: a stale pin can hold a dependency on a vulnerable version.
 
