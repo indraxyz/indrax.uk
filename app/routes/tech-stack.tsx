@@ -72,7 +72,7 @@ export default function TechStackPage() {
               <Collapsible className="mt-4 border-t-2 border-border pt-2">
                 <CollapsibleTrigger
                   render={<Button variant="ghost" size="sm" />}
-                  aria-label={`Why ${groupTitle}`}
+                  aria-label={`${stackPageContent.reasonLabel} ${groupTitle}`}
                   className="group min-h-11"
                 >
                   {stackPageContent.reasonLabel}

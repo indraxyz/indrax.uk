@@ -14,19 +14,16 @@ import { cn } from "@/lib/utils"
 /** The link hit area and shadow stay put; only the opaque card face lifts. */
 function DashboardActionCard({
   to,
-  label,
   children,
   className,
 }: {
   to: string
-  label: string
   children: ReactNode
   className?: string
 }) {
   return (
     <Link
       to={to}
-      aria-label={label}
       className="group relative block h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
@@ -126,12 +123,7 @@ export function Component() {
             { label: "Drafts", value: drafts, to: "/admin/posts?status=draft" },
             { label: "Archived", value: archived, to: "/admin/posts?status=archived" },
           ].map(({ label, value, to }) => (
-            <DashboardActionCard
-              key={label}
-              to={to}
-              label={`${label}: ${value} ${value === 1 ? "post" : "posts"}`}
-              className="px-5 py-4"
-            >
+            <DashboardActionCard key={label} to={to} className="px-5 py-4">
               <p className="text-xs font-black uppercase tracking-[0.14em] text-muted-foreground">
                 {label}
               </p>
@@ -144,7 +136,6 @@ export function Component() {
       <section aria-labelledby="next-heading">
         <DashboardActionCard
           to={latestDraft ? "/admin/posts/edit/" + latestDraft.id : "/admin/posts/new"}
-          label={latestDraft ? "Edit draft" : "New post"}
           className="flex flex-wrap items-start justify-between gap-4 p-6"
         >
           <div className="space-y-2">

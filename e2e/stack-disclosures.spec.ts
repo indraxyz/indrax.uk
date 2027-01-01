@@ -9,11 +9,11 @@ for (const width of [320, 1280]) {
     const cards = page.locator('[data-slot="stack-cards"]')
     const interfaceCard = cards.getByRole("region", { name: "Interface", exact: true })
     const interfaceTrigger = interfaceCard.getByRole("button", {
-      name: "Why Interface",
+      name: "Why these tools? Interface",
       exact: true,
     })
     const interfacePanel = interfaceCard.locator('[data-slot="collapsible-content"]')
-    const dataTrigger = cards.getByRole("button", { name: "Why Data", exact: true })
+    const dataTrigger = cards.getByRole("button", { name: "Why these tools? Data", exact: true })
     const interfaceReason = interfaceCard.getByText(
       /Server rendering makes profile and article content/
     )
@@ -58,7 +58,10 @@ test("stack disclosures honor reduced motion and remain accessible when expanded
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/tech-stack")
   const interfaceCard = page.getByRole("region", { name: "Interface", exact: true })
-  const trigger = interfaceCard.getByRole("button", { name: "Why Interface", exact: true })
+  const trigger = interfaceCard.getByRole("button", {
+    name: "Why these tools? Interface",
+    exact: true,
+  })
   await trigger.click()
   const panel = interfaceCard.locator('[data-slot="collapsible-content"]')
   await expect(panel).toBeVisible()
@@ -89,7 +92,7 @@ test("stack explains the current development and protected release workflow", as
   const data = page.getByRole("region", { name: "Data", exact: true })
   await expect(data).toContainText("Cloudflare KV caches public content")
   await expect(data).toContainText("D1 tracks cache revisions and analytics quotas")
-  await data.getByRole("button", { name: "Why Data", exact: true }).click()
+  await data.getByRole("button", { name: "Why these tools? Data", exact: true }).click()
   await expect(data).toContainText("Replacing a cover or deleting its post queues cleanup")
   await expect(data).toContainText("Covers upload on Save; inline images upload when inserted")
   await expect(data).toContainText("24-hour grace period")
@@ -110,7 +113,7 @@ test("stack explains the current development and protected release workflow", as
   await expect(ci).toContainText("seeded local database")
   await expect(ci).toContainText("uploads against isolated R2 storage")
   await expect(ci).toContainText("develop deploys to Preview and main deploys to Production")
-  await ci.getByRole("button", { name: "Why CI/CD", exact: true }).click()
+  await ci.getByRole("button", { name: "Why these tools? CI/CD", exact: true }).click()
   const releasePolicy = ci.locator('[data-slot="collapsible-content"]')
   await expect(releasePolicy).toBeVisible()
   await expect(releasePolicy).toContainText("documented main-branch policy")
@@ -121,7 +124,7 @@ test("stack explains the current development and protected release workflow", as
   const deployment = page.getByRole("region", { name: "Deployment", exact: true })
   await expect(deployment).toContainText("only explicitly allowed public settings")
   await expect(deployment).toContainText("named develop Preview under indrax")
-  await deployment.getByRole("button", { name: "Why Deployment", exact: true }).click()
+  await deployment.getByRole("button", { name: "Why these tools? Deployment", exact: true }).click()
   await expect(deployment).toContainText(
     "D1 analytics quota tables when the Worker gateway is selected"
   )
@@ -132,7 +135,7 @@ test("stack explains the current development and protected release workflow", as
   await expect(monitoring).toContainText("direct ingestion with a public project key")
   await expect(monitoring).toContainText("monthly quotas in D1")
   await monitoring
-    .getByRole("button", { name: "Why Measurement & monitoring", exact: true })
+    .getByRole("button", { name: "Why these tools? Measurement & monitoring", exact: true })
     .click()
   await expect(monitoring).toContainText("automatic fetch traces are disabled")
   await expect(page.locator('[data-slot="stack-cards"]')).not.toContainText("NEXT_")

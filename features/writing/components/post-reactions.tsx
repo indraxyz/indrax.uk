@@ -155,6 +155,7 @@ function ReactionGroup({ controls }: { controls: ReturnType<typeof useReactionCo
         {visibleReactions.map((reaction) => {
           const { emoji, label } = REACTION_OPTIONS[reaction]
           const count = results.data!.counts[reaction]
+          const formattedCount = count.toLocaleString("en-US")
           const selected = results.data!.selected.includes(reaction)
           return (
             <Button
@@ -162,7 +163,7 @@ function ReactionGroup({ controls }: { controls: ReturnType<typeof useReactionCo
               type="button"
               variant="ghost"
               className="min-w-11 gap-1.5 px-2 text-xs font-medium normal-case tracking-normal text-muted-foreground"
-              aria-label={`${label}: ${count} ${count === 1 ? "reaction" : "reactions"}`}
+              aria-label={`${label}: ${formattedCount} ${count === 1 ? "reaction" : "reactions"}`}
               title={`${selected ? "Remove your" : "Add"} ${label.toLowerCase()} reaction`}
               aria-pressed={selected}
               disabled={mutation.isPending}
@@ -172,7 +173,7 @@ function ReactionGroup({ controls }: { controls: ReturnType<typeof useReactionCo
                 {emoji}
               </span>
               <span aria-hidden className={selected ? "font-semibold" : undefined}>
-                {count.toLocaleString("en-US")}
+                {formattedCount}
               </span>
             </Button>
           )
