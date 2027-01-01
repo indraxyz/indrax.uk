@@ -2,7 +2,7 @@
 
 This document describes the current profile-site implementation, not a pending
 framework-specific build plan. The public application uses React Router
-**8.4.0** SSR and Vite; admin is an independent static CSR application.
+**8.5.5** SSR and Vite; admin is an independent static CSR application.
 See [architecture](../ARCHITECTURE.md), [the migration guide](react-router-migration.md)
 and [testing](testing.md). Writing-specific distribution requirements live in
 [the writing PRD](writing-prd.md).

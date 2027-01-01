@@ -6,7 +6,7 @@ repository. `CLAUDE.md` imports this file; keep shared instructions here.
 ## What this is
 
 Personal portfolio, resume, writing archive and single-author admin for indrax.uk.
-React Router 8.4 Framework Mode (public SSR) plus an independent CSR admin bundle,
+React Router 8.5 Framework Mode (public SSR) plus an independent CSR admin bundle,
 both served by one Cloudflare Worker. Neon Postgres over HTTP with Drizzle, Better
 Auth (GitHub OAuth, numeric-ID allowlist), Tiptap authoring, TanStack Query + Ky,
 Tailwind CSS v4, KV/D1 public cache, optional R2 covers, consent-gated PostHog.

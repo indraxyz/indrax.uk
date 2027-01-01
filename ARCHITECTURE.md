@@ -1,6 +1,6 @@
 # Architecture
 
-The site uses React Router **8.4.0** Framework Mode on Cloudflare Workers. The admin
+The site uses React Router **8.5.5** Framework Mode on Cloudflare Workers. The admin
 is a separately built React application using browser routing. Vite produces both
 bundles; the Cloudflare Vite plugin packages the SSR Worker and client assets.
 

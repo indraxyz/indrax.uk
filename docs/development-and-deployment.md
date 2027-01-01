@@ -44,18 +44,23 @@ database and build. Branch rules and production deploys look for `e2e` only, so 
 can be added or resharded without changing repository settings. Actions are pinned to
 commit SHAs; Dependabot updates the SHA and its version comment together.
 
-Audit reports findings without blocking the job. Quality jobs cancel superseded
+`dependency-review` runs on PRs only and fails when the PR itself introduces a
+dependency version with a high or critical advisory. It is skipped if the repository
+is private, where GitHub charges for it. `npm audit` in `check` covers
+the whole lockfile and only warns. Quality jobs cancel superseded
 runs. Test output, skips and retries determine what was verified; a green local
 subset does not establish live OAuth, remote uploads or production readiness.
 
-Dependency updates follow the same staging path. The current
-[Dependabot configuration](../.github/dependabot.yml) omits `target-branch`, so
-scheduled dependency PRs default to `main`; do not assume they already target
-`develop`. A dependency PR into main cannot obtain its own Preview deployment
-through this workflow: only develop/main pushes deploy. Retarget or recreate
-routine and security dependency changes against `develop` as appropriate, review
-and merge them there, wait for Preview success on the exact release revision, and
-promote through the develop-to-main release PR. Recheck the diff after retargeting.
+Dependency updates follow the same staging path. The
+[Dependabot configuration](../.github/dependabot.yml) targets `develop` for routine
+updates. React Router's runtime and dev packages share one group because they must
+move together, and `posthog-js` has its own so an analytics regression does not hold
+back other updates. GitHub raises security updates against the default branch
+whatever `target-branch` says: retarget those PRs to `develop`, recheck the diff,
+and promote through the develop-to-main release PR.
+
+Versions in `overrides` (`package.json`) are not raised by Dependabot. Recheck them
+when an advisory names one: a stale pin can hold a dependency on a vulnerable version.
 
 ## Branches and deployment ownership
 

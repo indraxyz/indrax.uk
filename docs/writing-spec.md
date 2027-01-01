@@ -1,6 +1,6 @@
 # Writing — Current Technical Specification
 
-The writing feature uses React Router **8.4.0**, Vite, React, Tailwind CSS,
+The writing feature uses React Router **8.5.5**, Vite, React, Tailwind CSS,
 TanStack Query and Ky on Cloudflare Workers. Product stories and acceptance
 criteria live in [the writing PRD](writing-prd.md); this document describes the
 current implementation. See [architecture](../ARCHITECTURE.md),
