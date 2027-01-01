@@ -302,7 +302,8 @@ review conversations, up-to-date GitHub Actions `check`/`sql`/`e2e` checks and a
 `Preview` environment deployment. Protections apply to administrators and block
 force pushes and deletion. Production deploys only a merge commit whose content
 browser tests and staging have verified. The owner reviews the release before merging; merging
-triggers the Production pipeline. These controls are GitHub repository settings.
+triggers the Production pipeline. These controls are GitHub repository settings. To undo a
+release, see [Roll back production](docs/development-and-deployment.md#roll-back-production).
 
 Invocation logs redact URL query strings to protect OAuth codes and preview tokens.
 Automatic HTTP traces are disabled because PostHog configuration URLs contain the

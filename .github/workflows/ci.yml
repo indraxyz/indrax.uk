@@ -170,6 +170,11 @@ jobs:
           PREVIEW_MAINTENANCE_TOKEN: ${{ secrets.PREVIEW_MAINTENANCE_TOKEN }}
         run: node -e 'const t = process.env.PREVIEW_MAINTENANCE_TOKEN; if (!t || t.length < 32 || t.length > 512 || /\s/.test(t)) throw new Error("Configure PREVIEW_MAINTENANCE_TOKEN before Preview cutover")'
 
+      # The version to give the rollback workflow if this deployment goes wrong.
+      - name: Record the version being replaced
+        if: github.ref == 'refs/heads/main'
+        run: node scripts/rollback-production.mjs --record
+
       - name: Deploy production
         if: github.ref == 'refs/heads/main'
         run: npm run deploy

@@ -55,12 +55,7 @@ async function appliedMigrations(connectionString) {
 
 async function main() {
   const url = process.env.MIGRATION_CHECK_DATABASE_URL
-  if (!url) {
-    console.log(
-      "::warning title=Migration check skipped::Add MIGRATION_CHECK_DATABASE_URL to this GitHub environment to block deploys that are ahead of the database."
-    )
-    return
-  }
+  if (!url) throw new Error("Add MIGRATION_CHECK_DATABASE_URL to this GitHub environment.")
   const required = readMigrationFiles({ migrationsFolder: "drizzle" })
   let applied
   try {

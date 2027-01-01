@@ -125,7 +125,8 @@ optimizations later in this document are follow-ups, not release requirements.
    enabling deployments.
 7. Verify production journeys, metadata/canonical origins and cold/warm request
    duration and CPU in Workers observability. Record the deployed version and
-   previous known-good version. A Worker rollback does not undo database or
+   previous known-good version. To restore one, see
+   [Roll back production](development-and-deployment.md#roll-back-production). A Worker rollback does not undo database or
    storage changes, so migrations must remain compatible with the rollback plan.
 
 List results retain migration PR #54's client-rendering model. Without JavaScript,

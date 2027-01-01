@@ -85,7 +85,7 @@ Before changing anything remote, the deploy job makes two checks:
 - **Migrations** (`scripts/verify-migrations.mjs`): every migration in the revision is
   applied to the target database with the same SQL. It reads history in a read-only
   transaction and never migrates. It needs the `MIGRATION_CHECK_DATABASE_URL` secret
-  in each GitHub environment, and only warns while that is missing.
+  in each GitHub environment, and stops the deploy when that is missing.
 
 Use a separate database login for that secret, limited to reading migration history.
 Run this on each database with its own password, then store the direct (not pooled)
@@ -307,6 +307,28 @@ automatic merge step.
 
 After deployment, confirm the actual active version, production canonical origins,
 OAuth and authoring/upload journeys, and inspect errors and CPU in Observability.
+
+### Roll back production
+
+The [Roll back production](../.github/workflows/rollback.yml) workflow restores a
+version that recently served all production traffic, without a build or a release:
+
+1. Run it on `main` with no inputs to list the recent deployments. The run summary of
+   the failed release also names the version it replaced.
+2. Run it with `version_id`. This only checks the version; nothing changes.
+3. Run it again with a one-line `reason` and `apply` ticked. It rolls back, confirms
+   the active version, then repeats the security and analytics checks. A failed check
+   does not undo the rollback.
+
+Cloudflare refuses a version when a secret has changed since, because restoring it
+would bring the old value back. The workflow never overrides that: fix forward, or
+review the secrets and roll back in the Cloudflare dashboard.
+
+It waits for a deployment in progress and never overlaps one. GitHub keeps only one
+waiting run, so a newer deployment can cancel a waiting rollback and the reverse:
+check that yours ran. The next push to `main`
+replaces the restored version, so fix the cause through `develop` before releasing.
+
 Rollback changes Worker code/configuration; it does not undo PostgreSQL, D1, KV
-or R2 changes. See [release context](public-site-release.md) and
+or R2 changes. Check that the older version works with the current schema first. See [release context](public-site-release.md) and
 [analytics setup](posthog-gateway.md) for domain-specific preparation.
