@@ -349,12 +349,13 @@ loader: transparent fill, soft stroke track, inherited arc color and reduced mot
 ## CI and release boundaries
 
 The check job runs install, formatting/lint/types/unit tests, build without a DB and
-audit. The E2E job creates a local Compose database, migrates/seeds, runs SQL
-integration tests and then Chromium tests, followed by the separate isolated local upload suite. Audit currently reports findings without
+audit. The `sql` job creates a local Compose database, migrates, seeds and runs the
+SQL integration tests. Both run on every PR. The browser suites run on release PRs
+into `main` only, each with its own database. Audit currently reports findings without
 blocking CI. Failure browser artifacts are retained for 14 days. Exact workflow
-settings are authoritative in `.github/workflows/ci.yml`.
+settings are authoritative in `.github/workflows/ci.yml` and `release.yml`.
 
-Deployment needs both jobs and enabled branch/environment controls. Main also
+Deployment needs `check` and `sql`, production also needs `e2e`, and both need enabled branch/environment controls. Main also
 requires an eligible reviewer approval, resolved conversations, up-to-date checks
 and a successful Preview environment deployment; new commits dismiss stale
 approvals. See the [development and deployment workflow](development-and-deployment.md)
