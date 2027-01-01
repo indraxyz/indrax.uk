@@ -68,6 +68,9 @@ describe("renderDocument — CPU-sensitive highlighting", () => {
   })
 
   it("reuses the highlighter for subsequent language blocks and still sanitises authored attributes", async () => {
+    await renderDocument(doc({ type: "paragraph", content: [code("const x = 1{:ts}")] }))
+    createHighlighter.mockClear()
+
     const result = await renderDocument(
       doc(
         {
@@ -81,6 +84,6 @@ describe("renderDocument — CPU-sensitive highlighting", () => {
 
     expect(result.html).toContain("--shiki-light")
     expect(result.html).not.toContain("javascript:")
-    expect(createHighlighter).toHaveBeenCalledTimes(1)
+    expect(createHighlighter).not.toHaveBeenCalled()
   })
 })
