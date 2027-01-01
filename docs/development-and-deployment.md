@@ -283,7 +283,7 @@ No approval is required, because the repository has one maintainer.
 
 | Branch    | Required checks                             | Also                                       |
 | --------- | ------------------------------------------- | ------------------------------------------ |
-| `develop` | `check`, `sql`                              |                                            |
+| `develop` | `check`, `sql`, `dependency-review`         |                                            |
 | `main`    | `check`, `sql`, `e2e`, `release-provenance` | Merge commits only; conversations resolved |
 
 `release-provenance` is what requires the staging deployment. If it ran before staging
@@ -316,7 +316,8 @@ The [Roll back production](../.github/workflows/rollback.yml) workflow restores 
 version that recently served all production traffic, without a build or a release:
 
 1. Run it on `main` with no inputs to list the recent deployments. The run summary of
-   the failed release also names the version it replaced.
+   the failed release also names the version it replaced; after a rerun, use the first
+   attempt's summary.
 2. Run it with `version_id`. This only checks the version; nothing changes.
 3. Run it again with a one-line `reason` and `apply` ticked. It rolls back, confirms
    the active version, then repeats the security and analytics checks. A failed check
