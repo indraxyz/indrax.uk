@@ -67,7 +67,7 @@ for (const theme of ["light", "dark"]) {
       await page.goto("/tech-stack")
       const card = page.getByRole("region", { name: "Interface", exact: true })
       await expectStatic(card)
-      const reason = card.getByRole("button", { name: "Why Interface", exact: true })
+      const reason = card.getByRole("button", { name: "Why these tools? Interface", exact: true })
       await pressAndCancel(page, reason, theme)
       await reason.focus()
       await page.keyboard.press("Enter")

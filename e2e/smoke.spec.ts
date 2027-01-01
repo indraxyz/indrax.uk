@@ -286,7 +286,7 @@ test.describe("the public pages", () => {
     const auth = page.getByRole("region", { name: "Author access", exact: true })
     await expect(auth).toContainText("Better Auth handles GitHub sign-in")
     await expect(auth).toContainText("database-backed sessions")
-    await auth.getByRole("button", { name: "Why Author access", exact: true }).click()
+    await auth.getByRole("button", { name: "Why these tools? Author access", exact: true }).click()
     await expect(auth).toContainText("sessions can be revoked")
     const local = page.getByRole("region", { name: "Local development", exact: true })
     await expect(local).toContainText("npm run dev")

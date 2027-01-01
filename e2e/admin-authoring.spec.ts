@@ -114,7 +114,7 @@ test.describe("authoring", () => {
     }
     const latestDraft = rows.find((row) => row.status === "draft")
     if (latestDraft) {
-      await expect(page.getByRole("link", { name: "Edit draft", exact: true })).toHaveAttribute(
+      await expect(page.getByRole("link", { name: /Edit draft$/ })).toHaveAttribute(
         "href",
         `/admin/posts/edit/${latestDraft.id}`
       )
@@ -447,10 +447,7 @@ test.describe("authoring", () => {
     postPath = new URL(page.url()).pathname
     await page.goto("/admin")
     await expectOverview(page)
-    await expect(page.getByRole("link", { name: "Edit draft", exact: true })).toHaveAttribute(
-      "href",
-      postPath
-    )
+    await expect(page.getByRole("link", { name: /Edit draft$/ })).toHaveAttribute("href", postPath)
     await page.close()
   })
 
