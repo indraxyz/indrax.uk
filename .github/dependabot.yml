@@ -22,18 +22,17 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
-    # One PR for the routine churn rather than fifteen. Majors stay separate,
+    # One PR for the routine churn rather than fifteen. Other majors stay separate,
     # because those are the ones that need reading rather than merging.
     #
     # A dependency joins the first group that matches it, so the order matters. React
     # Router's runtime and dev packages peer on each other exactly, and the
     # production/development split alone raised them in separate pull requests that
-    # could never install. PostHog is on its own because the browser suite asserts on
+    # could never install, so this group takes majors too. PostHog is on its own because the browser suite asserts on
     # what it sends, and its changes have held back every other production bump.
     groups:
       react-router:
         patterns: ["react-router", "@react-router/*"]
-        update-types: [minor, patch]
       analytics:
         patterns: ["posthog-js"]
         update-types: [minor, patch]
