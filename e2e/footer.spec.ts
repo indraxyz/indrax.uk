@@ -39,7 +39,7 @@ for (const theme of ["light", "dark"]) {
         }
         await expect(page.getByRole("status", { name: "Loading page", exact: true })).toBeHidden()
         const footer = page.getByRole("contentinfo")
-        const year = await page.evaluate(() => new Date().getFullYear())
+        const year = await page.evaluate(() => new Date().getUTCFullYear())
         await expect(footer.locator("p")).toHaveText(`© ${year} by Indra`)
         await expect(footer.locator("p")).toHaveCSS(
           "color",
