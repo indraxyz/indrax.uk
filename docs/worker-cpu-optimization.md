@@ -1,6 +1,6 @@
 # Worker CPU and cache guidance
 
-Current runtime: React Router 8.4.0 public SSR + independent admin CSR, on Cloudflare
+Current runtime: React Router 8.5.5 public SSR + independent admin CSR, on Cloudflare
 Workers through Vite.
 
 ## What changed

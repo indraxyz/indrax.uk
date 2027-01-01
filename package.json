@@ -33,6 +33,8 @@
     "test:e2e:ui": "playwright test --ui",
     "build:production": "CLOUDFLARE_ENV= DEPLOYMENT_TARGET=production npm run build",
     "build:staging": "CLOUDFLARE_ENV= DEPLOYMENT_TARGET=staging npm run build",
+    "cloudflare:build": "node scripts/cloudflare-preview.mjs build",
+    "cloudflare:deploy": "node scripts/cloudflare-preview.mjs deploy",
     "deploy:staging": "npm run build:staging && node scripts/assert-deploy-target.mjs staging && node scripts/deploy-staging.mjs"
   },
   "dependencies": {
@@ -55,7 +57,7 @@
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
     "@tiptap/static-renderer": "^3.31.3",
-    "better-auth": "^1.7.6",
+    "better-auth": "^1.7.32",
     "buffer": "^6.0.3",
     "cf-workers-og": "^3.0.1",
     "class-variance-authority": "^0.7.1",
@@ -64,10 +66,10 @@
     "embla-carousel-react": "^8.6.0",
     "ky": "^2.1.0",
     "lucide-react": "^1.48.0",
-    "posthog-js": "^1.434.14",
+    "posthog-js": "^1.469.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "react-router": "8.4.0",
+    "react-router": "8.5.5",
     "react-top-loading-bar": "^3.0.2",
     "reading-time": "^1.5.0",
     "rehype-parse": "^9.0.1",
@@ -78,7 +80,7 @@
     "shiki": "^4.4.3",
     "tailwind-merge": "^3.7.0",
     "unified": "^11.0.5",
-    "zod": "^4.6.5",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -86,7 +88,7 @@
     "@cloudflare/vite-plugin": "^1.63.1",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.63.0",
-    "@react-router/dev": "8.4.0",
+    "@react-router/dev": "8.5.5",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "@types/hast": "^3.0.5",
@@ -105,18 +107,20 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.71.1",
-    "vite": "^8.3.4",
+    "vite": "^8.4.6",
     "vitest": "^4.1.11",
     "wrangler": "^4.149.0"
   },
   "overrides": {
     "@tailwindcss/typography": {
-      "postcss-selector-parser": "7.1.6"
+      "postcss-selector-parser": "^7.2.1"
     },
     "esbuild": "^0.25.10",
     "sharp": "^0.35.4",
     "js-yaml": "^4.3.2",
-    "undici": "7.29.1"
+    "undici": "^8.14.1",
+    "ws": "^8.23.4",
+    "domutils": "^4.1.2"
   },
   "type": "module",
   "engines": {

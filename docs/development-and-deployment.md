@@ -22,30 +22,51 @@ integration/browser coverage before review. Use the disposable loopback database
 and fixture sessions described in [testing](testing.md); local tests never need
 production OAuth, database or ingestion credentials. `npm run preview` builds and runs through Workerd without deploying remotely.
 
-GitHub Actions runs these jobs on PRs and pushes to `develop`/`main`:
+GitHub Actions runs these jobs:
 
-| Job     | Required coverage                                                                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `check` | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
-| `e2e`   | Disposable migrated/seeded SQL integration, Chromium browser/HTTP tests, development hydration and isolated local R2 upload coverage             |
+| Job                  | Runs on                                  | Required coverage                                                                                                                                |
+| -------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check`              | Every PR, and pushes to `develop`/`main` | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
+| `sql`                | Every PR, and pushes to `develop`/`main` | SQL integration against a disposable migrated and seeded database                                                                                |
+| `e2e`                | PRs into `main`                          | Chromium browser/HTTP tests, direct analytics, development hydration and isolated local R2 upload coverage                                       |
+| `release-provenance` | PRs into `main`                          | The source is this repository's `develop`, and staging has verified that exact revision                                                          |
 
-Audit reports findings without blocking the job. Quality jobs cancel superseded
+The browser suites run on release PRs only, to save runner time. A PR into `develop`
+therefore merges and reaches staging without them: run the specs near your change
+locally first (see [testing](testing.md)). A failure found on the release PR is fixed
+through a new PR into `develop`. Every push to `develop` while a release PR is open
+runs the suites again, so open it when the release is ready.
+
+`e2e` is the combined result of the `e2e-suite` matrix in
+[`release.yml`](../.github/workflows/release.yml): three shards of the browser `reads`
+project, `writes` and `runtimes`. They run at the same time, each with its own runner,
+database and build. Branch rules and production deploys look for `e2e` only, so suites
+can be added or resharded without changing repository settings. Actions are pinned to
+commit SHAs; Dependabot updates the SHA and its version comment together.
+
+`dependency-review` runs on PRs only and fails when the PR itself introduces a
+dependency version with a high or critical advisory. It is skipped if the repository
+is private, where GitHub charges for it. `npm audit` in `check` covers
+the whole lockfile and only warns. Quality jobs cancel superseded
 runs. Test output, skips and retries determine what was verified; a green local
 subset does not establish live OAuth, remote uploads or production readiness.
 
-Dependency updates follow the same staging path. The current
-[Dependabot configuration](../.github/dependabot.yml) omits `target-branch`, so
-scheduled dependency PRs default to `main`; do not assume they already target
-`develop`. A dependency PR into main cannot obtain its own Preview deployment
-through this workflow: only develop/main pushes deploy. Retarget or recreate
-routine and security dependency changes against `develop` as appropriate, review
-and merge them there, wait for Preview success on the exact release revision, and
-promote through the develop-to-main release PR. Recheck the diff after retargeting.
+Dependency updates follow the same staging path. The
+[Dependabot configuration](../.github/dependabot.yml) targets `develop` for routine
+updates. React Router's runtime and dev packages share one group because they must
+move together, and `posthog-js` has its own so an analytics regression does not hold
+back other updates. GitHub raises security updates against the default branch
+whatever `target-branch` says: retarget those PRs to `develop`, recheck the diff,
+and promote through the develop-to-main release PR.
+
+Versions in `overrides` (`package.json`) are not raised by Dependabot. Recheck them
+when an advisory names one: a stale pin can hold a dependency on a vulnerable version.
 
 ## Branches and deployment ownership
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) owns deployment. Cloudflare
-Workers dashboard Git Builds must remain disconnected to avoid a second pipeline.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) owns staging and
+production. Cloudflare Workers Builds serves [pull request Previews](#pull-request-previews)
+only, and does nothing for these two branches.
 
 | Push branch | GitHub environment | Target                                 | Domain                       |
 | ----------- | ------------------ | -------------------------------------- | ---------------------------- |
@@ -60,7 +81,29 @@ Staging retains its existing isolated Neon, KV, D1 and R2 resources; their legac
 resource names do not select or deploy a Worker. See the
 [migration specification](workers-previews-migration-spec.md).
 
-Deployment runs only after `check` and `e2e` pass and the repository/organization
+Before changing anything remote, the deploy job makes two checks:
+
+- **Release evidence** (`main` only, `scripts/verify-release.mjs`): the commit is a
+  two-parent merge, its content is identical to the merged `develop` revision, and the
+  latest staging deployment and the latest `e2e` run of that revision succeeded. Squash, rebase and direct
+  pushes do not deploy. A staging deployment that succeeded and was then replaced by
+  a newer one still counts; a failed rerun does not.
+- **Migrations** (`scripts/verify-migrations.mjs`): every migration in the revision is
+  applied to the target database with the same SQL. It reads history in a read-only
+  transaction and never migrates. It needs the `MIGRATION_CHECK_DATABASE_URL` secret
+  in each GitHub environment, and stops the deploy when that is missing.
+
+Use a separate database login for that secret, limited to reading migration history.
+Run this on each database with its own password, then store the direct (not pooled)
+connection string for the login as the secret:
+
+```sql
+create role migration_check login password '<generated>';
+grant usage on schema drizzle to migration_check;
+grant select on drizzle.__drizzle_migrations to migration_check;
+```
+
+Deployment runs only after `check` and `sql` pass and the repository/organization
 variable `CLOUDFLARE_DEPLOY_ENABLED` equals `true`. An environment-scoped copy
 cannot enable this job condition. Each GitHub environment supplies its own
 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANALYTICS_ENABLED` and
@@ -134,6 +177,67 @@ It creates no synthetic events; verify consented browser event delivery in the
 matching PostHog project separately. See [analytics setup](posthog-gateway.md).
 A failed smoke step can follow an already active Worker deployment: inspect the
 live version and failure before retrying or choosing rollback.
+
+## Pull request Previews
+
+Every other branch gets its own Preview at `https://<branch>.previews.indrax.uk`, built
+by Cloudflare Workers Builds so that it uses no GitHub Actions minutes. Cloudflare posts
+the link on the pull request. `feat/card` becomes `feat-card`; names over 50 characters
+are cut and end in a hash. Branches that differ only in punctuation or case share one.
+
+- `scripts/cloudflare-preview.mjs` exits without deploying for `main` and `develop`.
+  Names that would take a staging or production address are refused. Dependabot branches
+  get no Preview, so unread dependency code never receives its secrets.
+- A Preview uses staging's database, D1, R2 and KV, so an edit, upload or reaction made
+  there changes staging. Cached pages are kept per site address.
+- A branch with a migration that staging lacks stops before it builds. Merge it first.
+- It is public and sends `noindex`. Only the allowed GitHub account can sign in.
+- It does not wait for the GitHub checks, and a failed Preview does not block a merge.
+- The staging deploy deletes Previews of closed pull requests whose branch is gone.
+  Remove any other with `npx wrangler preview delete --name <preview>`.
+
+### Connect Cloudflare Workers Builds
+
+Do this only after the scripts are on `main`. Connected earlier, Cloudflare would build
+`main` with commands that do not exist there, or deploy it with its default ones.
+
+1. Create a **separate** GitHub OAuth App for pull request Previews. Set the callback to
+   `https://previews.indrax.uk/api/auth/callback/github` and turn on wildcard matching
+   for it, so each branch's subdomain is accepted. Leave the staging and production Apps
+   on exact callbacks.
+2. In the Previews Base settings of the `indrax` Worker, set these **runtime** secrets.
+   New Previews copy them once; change an existing one with
+   `wrangler preview secret put <NAME> --name <preview>`.
+
+   | Secret                                     | Value                                             |
+   | ------------------------------------------ | ------------------------------------------------- |
+   | `DATABASE_URL`                             | Staging's pooled connection string                |
+   | `BETTER_AUTH_SECRET`                       | A new random value, not staging's or production's |
+   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | The App from step 1                               |
+   | `ALLOWED_GITHUB_ID`                        | Your numeric GitHub ID                            |
+
+   Never put production values or `PREVIEW_MAINTENANCE_TOKEN` there.
+
+3. In the Worker's build settings, enter the commands **before** the first build:
+
+   | Setting                   | Value                       |
+   | ------------------------- | --------------------------- |
+   | Production branch         | `main`                      |
+   | Build command             | `npm run cloudflare:build`  |
+   | Deploy command            | `npm run cloudflare:deploy` |
+   | Preview command           | `npm run cloudflare:deploy` |
+   | Builds for other branches | On                          |
+
+   Add the build variable `NODE_VERSION=24`, and for Previews the build secret
+   `MIGRATION_CHECK_DATABASE_URL` with staging's read-only login.
+
+4. Push a small branch. Check its address, the pull request comment and sign-in, and that
+   the builds for `develop` and `main` say "Nothing to do".
+
+Every build receives Cloudflare's build token, which can also change production. Anyone
+who can push a branch can therefore use it, so keep write access to this repository
+limited. To stop, disconnect the repository in Cloudflare: staging and production do not
+depend on it.
 
 ## Preview bootstrap and cleanup
 
@@ -235,21 +339,21 @@ diff and verify the current develop revision on the active staging origin (the
 sign-in/out, save, publish/unpublish, uploads, public discovery, metadata and feeds.
 Keep release readiness evidence in the PR so it stays tied to the revision.
 
-`main` requires the following protections, including for administrators:
+Two repository rulesets, `Protect main` and `Protect develop`, apply to everyone and
+have no bypass list. Both require a pull request and block force pushes and deletion.
+No approval is required, because the repository has one maintainer.
 
-- A pull request with at least one eligible reviewer's approval; the author cannot
-  approve their own PR.
-- Dismiss stale approvals after new commits, and resolve all review conversations.
-- Passing GitHub Actions `check` and `e2e` checks with the branch up to date.
-- A successful deployment to the GitHub `Preview` environment for the release
-  revision before merging. A local preview or PR build is not that deployment.
-- Block force pushes and branch deletion.
+| Branch    | Required checks                             | Also                                       |
+| --------- | ------------------------------------------- | ------------------------------------------ |
+| `develop` | `check`, `sql`, `dependency-review`         |                                            |
+| `main`    | `check`, `sql`, `e2e`, `release-provenance` | Merge commits only; conversations resolved |
 
-These protections are GitHub repository settings, separate from the checked-in
-workflow. Recheck them when repository access or workflow job names change. If a
-release PR has no eligible independent reviewer, arrange review rather than
-bypassing the approval requirement. New commits require renewed approval and
-current checks/deployment evidence.
+`release-provenance` is what requires the staging deployment. If it ran before staging
+finished, rerun it. `main` need not be merged back into `develop` first: GitHub tests
+the merge result, and the production deploy checks its content.
+
+Rulesets are GitHub repository settings, separate from the checked-in workflows. Update
+them when a job is renamed. A required check that no longer exists blocks every merge.
 
 Before merging, confirm Production CI credentials/build variables, the production
 GitHub OAuth App callback `https://indrax.uk/api/auth/callback/github`, numeric
@@ -262,12 +366,34 @@ on an uploaded version does not prove the active version has those bindings.
 Apply required PostgreSQL migrations through the matching direct migration
 connection as a reviewed release step. Never seed local fixtures remotely. Record
 the active known-good Worker version and a rollback plan compatible with any data
-changes. An eligible independent reviewer approves the PR; the owner makes the
-final merge decision. Merging triggers the gated main push pipeline. There is no
+changes. The owner makes the final merge decision. Merging triggers the gated main push pipeline. There is no
 automatic merge step.
 
 After deployment, confirm the actual active version, production canonical origins,
 OAuth and authoring/upload journeys, and inspect errors and CPU in Observability.
+
+### Roll back production
+
+The [Roll back production](../.github/workflows/rollback.yml) workflow restores a
+version that recently served all production traffic, without a build or a release:
+
+1. Run it on `main` with no inputs to list the recent deployments. The run summary of
+   the failed release also names the version it replaced; after a rerun, use the first
+   attempt's summary.
+2. Run it with `version_id`. This only checks the version; nothing changes.
+3. Run it again with a one-line `reason` and `apply` ticked. It rolls back, confirms
+   the active version, then repeats the security and analytics checks. A failed check
+   does not undo the rollback.
+
+Cloudflare refuses a version when a secret has changed since, because restoring it
+would bring the old value back. The workflow never overrides that: fix forward, or
+review the secrets and roll back in the Cloudflare dashboard.
+
+It waits for a deployment in progress and never overlaps one. GitHub keeps only one
+waiting run, so a newer deployment can cancel a waiting rollback and the reverse:
+check that yours ran. The next push to `main`
+replaces the restored version, so fix the cause through `develop` before releasing.
+
 Rollback changes Worker code/configuration; it does not undo PostgreSQL, D1, KV
-or R2 changes. See [release context](public-site-release.md) and
+or R2 changes. Check that the older version works with the current schema first. See [release context](public-site-release.md) and
 [analytics setup](posthog-gateway.md) for domain-specific preparation.

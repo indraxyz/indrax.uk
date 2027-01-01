@@ -1,6 +1,6 @@
 # Test suite guide
 
-The application now builds React Router 8.4.0 public SSR and a separate CSR admin.
+The application now builds React Router 8.5.5 public SSR and a separate CSR admin.
 The browser suite serves production artifacts in **Wrangler/Workerd**. Counts change as the migration adds coverage; use runner output for
 current totals rather than treating historical counts as current results.
 
@@ -349,15 +349,14 @@ loader: transparent fill, soft stroke track, inherited arc color and reduced mot
 ## CI and release boundaries
 
 The check job runs install, formatting/lint/types/unit tests, build without a DB and
-audit. The E2E job creates a local Compose database, migrates/seeds, runs SQL
-integration tests and then Chromium tests, followed by the separate isolated local upload suite. Audit currently reports findings without
+audit. The `sql` job creates a local Compose database, migrates, seeds and runs the
+SQL integration tests. Both run on every PR. The browser suites run on release PRs
+into `main` only, each with its own database. Audit currently reports findings without
 blocking CI. Failure browser artifacts are retained for 14 days. Exact workflow
-settings are authoritative in `.github/workflows/ci.yml`.
+settings are authoritative in `.github/workflows/ci.yml` and `release.yml`.
 
-Deployment needs both jobs and enabled branch/environment controls. Main also
-requires an eligible reviewer approval, resolved conversations, up-to-date checks
-and a successful Preview environment deployment; new commits dismiss stale
-approvals. See the [development and deployment workflow](development-and-deployment.md)
+Deployment needs `check` and `sql`, and production also needs `e2e` and a successful
+staging deployment of the same revision. See the [development and deployment workflow](development-and-deployment.md)
 for environment setup and release sequence. A green check
 does not authorize shipping a review-only migration. Local package/build success
 also does not prove remote CPU compliance or live OAuth/R2 behavior.
@@ -496,9 +495,11 @@ and public visit tabs, publish/archive/delete confirmations and retry behavior,
 active-list refresh without dropping filters/page state, and mobile/keyboard use.
 The editor action suite also runs when the shared action or status dialog changes.
 
-CI runs the dedicated development hydration configuration after the production
-browser suite and before isolated uploads. Its separate Vite cache avoids mixing
-development dependency output with production checks. Final shipping verification
+CI runs the dedicated development hydration configuration in the `runtimes` suite,
+between direct analytics and isolated uploads, on a different runner from the
+production browser suite. Both run on release PRs into `main` only. CI also runs `writes` with `--no-deps`: each suite has its
+own database, so it need not wait for `reads`. Keep the dependency for local runs,
+which share one database. Final shipping verification
 uses a fresh local database, applies all migrations and seeds repository fixtures
 before running SQL integration and the full production browser suite.
 

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util"
 import { pathToFileURL } from "node:url"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
-import { getDeploymentTarget } from "../config/deployment-targets.mjs"
+import { buildTarget, getDeploymentTarget } from "../config/deployment-targets.mjs"
 
 /** Compare only deployment boundaries; never serialize complete config or secrets. */
 export function deploymentTarget(config) {
@@ -85,15 +85,21 @@ export function assertStagingIsolation(production, staging) {
     throw new Error("Production must not enable Preview maintenance.")
 }
 
-export function assertBuildManifest(manifest, target) {
-  const expected = { target, ...getDeploymentTarget(target) }
+export function assertBuildManifest(manifest, target, identity = getDeploymentTarget(target)) {
+  const expected = { target, ...identity }
   // JSON omits undefined previewName in production manifests.
   if (!isDeepStrictEqual(manifest, JSON.parse(JSON.stringify(expected))))
     throw new Error("Build manifest does not match the intended deployment target. Rebuild first.")
 }
 
 export async function verifyDeploymentTarget(target) {
-  const identity = getDeploymentTarget(target)
+  const pullRequest = target === "pull-request"
+  const built = pullRequest
+    ? buildTarget({ ...process.env, DEPLOYMENT_TARGET: target })
+    : getDeploymentTarget(target)
+  // The configuration names staging's address. A pull request uses the same resources,
+  // and scripts/cloudflare-preview.mjs passes its own address when it deploys.
+  const identity = pullRequest ? getDeploymentTarget("staging") : built
   const { unstable_readConfig } = await import("wrangler")
   const expected = unstable_readConfig({
     config: "wrangler.jsonc",
@@ -108,14 +114,15 @@ export async function verifyDeploymentTarget(target) {
       throw new Error("Preview settings must be preserved in the generated config.")
     assertDeploymentTarget(actual.previews, expected.previews)
   }
-  const effective = target === "staging" ? actual.previews : actual
+  const usesPreview = target === "staging" || pullRequest
+  const effective = usesPreview ? actual.previews : actual
   if (
     actual.name !== identity.workerName ||
     effective?.vars?.SITE_URL !== identity.siteUrl ||
     effective?.vars?.MEDIA_ORIGIN !== identity.mediaOrigin
   )
     throw new Error("Worker identity does not match the deployment contract.")
-  if (target === "staging") {
+  if (usesPreview) {
     if (!actual.previews || !expected.previews)
       throw new Error("Staging requires explicit Preview settings in the generated config.")
     assertStagingIsolation(actual, actual.previews)
@@ -137,9 +144,9 @@ export async function verifyDeploymentTarget(target) {
   )
     throw new Error("Generated Worker assets must point to the assembled client build.")
   const manifest = JSON.parse(await readFile("build/deployment-target.json", "utf8"))
-  assertBuildManifest(manifest, target)
+  assertBuildManifest(manifest, target, built)
   console.log(
-    `Verified ${target} deployment target: ${identity.workerName}${identity.previewName ? ` / ${identity.previewName}` : ""}`
+    `Verified ${target} deployment target: ${built.workerName}${built.previewName ? ` / ${built.previewName}` : ""}`
   )
 }
 

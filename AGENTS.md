@@ -6,7 +6,7 @@ repository. `CLAUDE.md` imports this file; keep shared instructions here.
 ## What this is
 
 Personal portfolio, resume, writing archive and single-author admin for indrax.uk.
-React Router 8.4 Framework Mode (public SSR) plus an independent CSR admin bundle,
+React Router 8.5 Framework Mode (public SSR) plus an independent CSR admin bundle,
 both served by one Cloudflare Worker. Neon Postgres over HTTP with Drizzle, Better
 Auth (GitHub OAuth, numeric-ID allowlist), Tiptap authoring, TanStack Query + Ky,
 Tailwind CSS v4, KV/D1 public cache, optional R2 covers, consent-gated PostHog.
@@ -128,10 +128,15 @@ policies in `lib/uploads/`.
 ## Workflow
 
 Branch from `develop`, PR into `develop`. GitHub `Preview` deployments always target the named `develop` Preview under
-`indrax` at `develop.previews.indrax.uk`. There is no legacy Worker fallback or
-named Wrangler environment. Keep live DNS/TLS, secrets and OAuth preparation
+`indrax` at `develop.previews.indrax.uk`. Other branches get
+`<branch>.previews.indrax.uk` from Cloudflare Workers Builds
+(`scripts/cloudflare-preview.mjs`), on staging's data. There is no legacy Worker fallback
+or named Wrangler environment. Keep live DNS/TLS, secrets and OAuth preparation
 separate from code validation; see `docs/workers-previews-migration-spec.md`.
 Production Cron remains; Previews use the protected cleanup test route after
 deployment or manual dispatch and have no hourly schedule.
 Production ships only via a `develop` to `main` release PR. CI (`.github/workflows/ci.yml`)
-runs `check` and `e2e` jobs and owns all deployments.
+runs `check` and `sql` on every PR and owns staging and production. Browser suites (`e2e`,
+`.github/workflows/release.yml`) run on release PRs only, so run the specs near your
+change locally. Production deploys only a merge commit whose content passed `e2e` and
+staging (`scripts/verify-release.mjs`).

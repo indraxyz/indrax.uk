@@ -1,5 +1,10 @@
 import { expect, it } from "vitest"
-import { assertTargetOrigin, buildTarget, getDeploymentTarget } from "./deployment-targets.mjs"
+import {
+  assertTargetOrigin,
+  buildTarget,
+  getDeploymentTarget,
+  previewName,
+} from "./deployment-targets.mjs"
 
 it("names one parent Worker for production and staging without a legacy dev target", () => {
   expect(getDeploymentTarget("production").workerName).toBe("indrax")
@@ -28,4 +33,22 @@ it("rejects unknown targets and conflicting inherited Wrangler environments", ()
 it("rejects a named Wrangler environment even for local builds", () => {
   expect(() => buildTarget({ CLOUDFLARE_ENV: "dev" })).toThrow("unsupported")
   expect(() => buildTarget({ DEPLOYMENT_TARGET: "dev" })).toThrow("Choose")
+})
+
+it("gives each pull request branch its own address on staging's resources", () => {
+  expect(
+    buildTarget({ DEPLOYMENT_TARGET: "pull-request", WORKERS_CI_BRANCH: "feat/Card_UI" })
+  ).toEqual({
+    ...getDeploymentTarget("staging"),
+    previewName: "feat-card-ui",
+    siteUrl: "https://feat-card-ui.previews.indrax.uk",
+  })
+  expect(() => buildTarget({ DEPLOYMENT_TARGET: "pull-request" })).toThrow("cannot have")
+})
+
+it("keeps long branch names valid and distinct", () => {
+  const long = "dependabot/npm_and_yarn/develop/production-dependencies-"
+  const names = [previewName(`${long}1`), previewName(`${long}2`)]
+  expect(new Set(names).size).toBe(2)
+  for (const name of names) expect(name).toMatch(/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])$/)
 })

@@ -1,7 +1,7 @@
 # Indra Cahya Edytya — portfolio and writing
 
 Personal home page, resume, writing archive, and single-author admin built with
-React Router **8.4.0**, React, TypeScript, and Tailwind CSS v4 on Cloudflare Workers.
+React Router **8.5.5**, React, TypeScript, and Tailwind CSS v4 on Cloudflare Workers.
 The public site uses Framework Mode; the admin is an independent CSR application.
 
 ## Rendering and data
@@ -245,8 +245,9 @@ See [development and deployment workflow](docs/development-and-deployment.md) fo
 feature PRs, staging promotion, required release review and production verification.
 
 GitHub Actions is the deployment owner. Both quality jobs must pass; deployment
-runs only on enabled pushes to `develop`/`main`. Keep Workers dashboard Git Builds
-disconnected. Deployments have two targets:
+runs only on enabled pushes to `develop`/`main`. Cloudflare Workers Builds gives every
+other branch a [pull request Preview](docs/development-and-deployment.md#pull-request-previews)
+and deploys neither target. Deployments have two targets:
 
 | Branch    | GitHub environment | Target                                 | Domain                       |
 | --------- | ------------------ | -------------------------------------- | ---------------------------- |
@@ -293,15 +294,16 @@ also need the cache `revalidations` table initialized. PostgreSQL migrations rem
 a reviewed release step; CI migration/seeding targets only its throwaway local
 database.
 Repository checks cannot prove runtime secrets, database isolation, environment
-protection rules or disabled dashboard Git Builds; verify those in the target
+protection rules or the Workers Builds commands; verify those in the target
 account before a production release.
 
-Promote current `develop` through a release PR into `main`. Main requires one
-reviewer approval, dismisses stale approvals after new commits, requires resolved
-review conversations, up-to-date GitHub Actions `check`/`e2e` checks and a successful
-`Preview` environment deployment. Protections apply to administrators and block
-force pushes and deletion. The owner reviews the release before merging; merging
-triggers the Production pipeline. These controls are GitHub repository settings.
+Promote current `develop` through a release PR into `main`. Main requires
+resolved review conversations, GitHub Actions `check`/`sql`/`e2e` checks and a verified
+staging deployment (`release-provenance`), for everyone including administrators, and
+blocks force pushes and deletion. Production deploys only a merge commit whose content
+browser tests and staging have verified. The owner reviews the release before merging; merging
+triggers the Production pipeline. These controls are GitHub repository settings. To undo a
+release, see [Roll back production](docs/development-and-deployment.md#roll-back-production).
 
 Invocation logs redact URL query strings to protect OAuth codes and preview tokens.
 Automatic HTTP traces are disabled because PostHog configuration URLs contain the

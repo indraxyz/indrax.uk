@@ -419,10 +419,15 @@ test.describe("analytics", () => {
       await page.getByRole("button", { name: "Accept" }).click()
 
       await expect.poll(() => analytics.captured("$pageview"), { timeout: 20_000 }).toBe(true)
+      // Either transport: SDK versions that do not need site apps read the JSON
+      // endpoint and never load the executable `config.js`.
       await expect
-        .poll(() => analytics.sent.some((request) => request.includes("/config.js")), {
-          timeout: 20_000,
-        })
+        .poll(
+          () => analytics.sent.some((request) => /\/config(?:\.js)?(?:\?|\n|$)/.test(request)),
+          {
+            timeout: 20_000,
+          }
+        )
         .toBe(true)
     })
 

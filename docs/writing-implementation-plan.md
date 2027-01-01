@@ -1,6 +1,6 @@
 # Writing — Implementation and Maintenance Plan
 
-The writing feature is implemented on React Router **8.4.0** and Vite, with
+The writing feature is implemented on React Router **8.5.5** and Vite, with
 public SSR, browser-loaded writing collections and a separately built static
 admin CSR application. This plan records current boundaries and the order for
 future changes rather than obsolete implementation history.
