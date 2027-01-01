@@ -69,11 +69,19 @@ export async function verifyStaged(read, sha) {
  * @param {string} sha
  */
 export async function verifyBrowserTested(read, sha) {
-  const { check_runs: runs } = await read(`commits/${sha}/check-runs?check_name=e2e&per_page=100`)
-  const latest = runs
-    .filter((/** @type {any} */ run) => run.name === "e2e" && run.app?.slug === "github-actions")
-    .sort((/** @type {any} */ a, /** @type {any} */ b) => b.id - a.id)[0]
-  if (latest?.conclusion !== "success")
+  const { check_runs: runs } = await read(`commits/${sha}/check-runs?per_page=100`)
+  // The combined `e2e` check appears only once its suites end, so an earlier pass must
+  // not hide suites such as `e2e (writes)` that are running again or have failed since.
+  const latest = new Map(
+    runs
+      .filter(
+        (/** @type {any} */ run) =>
+          /^e2e(?: \(|$)/.test(run.name) && run.app?.slug === "github-actions"
+      )
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => a.id - b.id)
+      .map((/** @type {any} */ run) => [run.name, run.conclusion])
+  )
+  if (!latest.has("e2e") || [...latest.values()].some((conclusion) => conclusion !== "success"))
     throw new Error(
       `Browser tests have not passed for ${sha.slice(0, 12)}. Rerun them on the release pull request, then rerun this deployment.`
     )

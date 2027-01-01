@@ -95,9 +95,14 @@ it("accepts only this repository's develop branch as a release source", async ()
     await expect(verifyReleasePullRequest(read, rejected, repository)).rejects.toThrow("Only this")
 })
 
-const checkRun = (id: number, conclusion: string | null, slug = "github-actions") => ({
+const checkRun = (
+  id: number,
+  conclusion: string | null,
+  slug = "github-actions",
+  name = "e2e"
+) => ({
   id,
-  name: "e2e",
+  name,
   conclusion,
   app: { slug },
 })
@@ -108,6 +113,10 @@ it.each([
   ["was skipped", [checkRun(1, "skipped")]],
   ["is still running", [checkRun(1, null)]],
   ["failed on its latest run", [checkRun(2, "failure"), checkRun(1, "success")]],
+  [
+    "is running again after a pass",
+    [checkRun(2, "success"), checkRun(3, null, "github-actions", "e2e (writes)")],
+  ],
   ["was reported by another app", [checkRun(1, "success", "other-app")]],
 ])("rejects a release whose browser suite %s", async (_name, check_runs) => {
   const read = reader({ [`commits/${source}/check-runs`]: { check_runs } })
