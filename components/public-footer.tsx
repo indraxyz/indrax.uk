@@ -12,7 +12,8 @@ export function PublicFooter() {
           <Copyright className="size-3.5 shrink-0" aria-hidden="true" />
           <span>
             <span className="sr-only">© </span>
-            {new Date().getFullYear()} by <strong className="font-bold">Indra</strong>
+            {/* UTC, so the server and every visitor's browser agree around New Year. */}
+            {new Date().getUTCFullYear()} by <strong className="font-bold">Indra</strong>
           </span>
         </p>
         <div className="flex shrink-0 items-center gap-2 print:hidden">

@@ -11,7 +11,7 @@ Branch: `fix/public-admin-ui-polish`, based on `develop`. No ticket number suppl
 2. Use the stylesheet shared by public SSR and admin CSR for pointer cursors on
    links, buttons, selects, disclosure summaries and semantic action roles.
    Disabled actions use a not-allowed cursor; text inputs retain text cursors.
-3. Replace the public footer's revision date with `© <current year> by Indra`,
+3. Replace the public footer's revision date with `© <current UTC year> by Indra`,
    bold the name, align credit left and cookie/theme icons right, and remove
    the theme toggle from the public header. Keep the existing consent lifecycle:
    the cookie icon appears after a decision and reopens the banner. Revision
