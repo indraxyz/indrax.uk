@@ -47,8 +47,8 @@ updates:
       prefix-development: build
       include: scope
 
-  # The workflow below pins actions by major version, which still moves under
-  # foot; this is what surfaces it.
+  # The workflows pin actions to commit SHAs, which never move on their own; this is
+  # what raises new releases.
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop

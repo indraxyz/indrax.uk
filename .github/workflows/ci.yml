@@ -5,10 +5,9 @@
 # unread or it rots. So the same `npm run check` that runs before a commit here
 # runs on the branch, and the bump either survives it or says why not.
 #
-# Two jobs rather than one, running in parallel. `check` is seconds and catches
-# most of what breaks; `e2e` is minutes and catches the rest. Separating them
-# means a type error reports in a minute instead of waiting behind a browser
-# download.
+# `check` and `sql` run in parallel, so a type error reports in a minute instead of
+# waiting behind a database. The browser suites run on release pull requests only:
+# see release.yml.
 name: CI
 
 on:
@@ -28,9 +27,9 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -75,125 +74,43 @@ jobs:
         with:
           fail-on-severity: high
 
-  # The suite that actually opens the site.
-  #
-  # Phase 5 is the argument for this job existing. Two real defects shipped past
-  # a green local run and a code review, and both were caught only when the suite
-  # ran against a database: search would have indexed every `href` in an article,
-  # making an injected spam link a search term, and the series clash check matched
-  # nothing so every duplicate part number would have reached the author as a 500.
-  # Seeded-content and authenticated specs skip without their fixture environment,
-  # so a database-free smoke run cannot establish the same coverage.
-  e2e:
+  # Request budgets, atomic writes and rollback against a real database. Mocked unit
+  # tests cannot see these, and unlike the browser suites this is minutes of work, so
+  # it runs on every pull request.
+  sql:
     concurrency:
-      group: e2e-${{ github.ref }}
+      group: sql-${{ github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
+    timeout-minutes: 15
     env:
-      # The same stack `npm run db:up` starts locally, on the same ports, from the
-      # same docker-compose.yml - so CI and a laptop cannot drift apart. The
-      # application reaches Postgres through the Neon HTTP proxy on 4444, because
-      # that is the transport used by our Worker driver; drizzle-kit speaks the wire
-      # protocol and goes to 55432 directly.
+      # The throwaway stack from docker-compose.yml, as in release.yml.
       DATABASE_URL: postgres://indrax:indrax@127.0.0.1:4444/indrax?sslmode=require
       DIRECT_DATABASE_URL: postgres://indrax:indrax@127.0.0.1:55432/indrax
-
-      # Throwaway, and safe to have in the open. Nothing here authenticates
-      # against anything real: the OAuth values are never exercised, because the
-      # admin specs mint a session directly against the database rather than
-      # round-tripping GitHub. This secret signs cookies for a Postgres that is
-      # created and destroyed inside one job, so it protects nothing that outlives
-      # the run. A repository secret would be worse - a real credential in a place
-      # it is not needed.
-      BETTER_AUTH_SECRET: ci-only-secret-for-an-ephemeral-database-0000
-      ALLOWED_GITHUB_ID: "1"
-      GITHUB_CLIENT_ID: ci-only
-      GITHUB_CLIENT_SECRET: ci-only
-
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
 
       - run: npm ci
 
-      # `--wait` blocks until the healthchecks pass, so the migration below never
-      # races a Postgres that is still starting.
-      - name: Start Postgres and the Neon proxy
-        run: npm run db:up
-
-      - name: Migrate and seed
+      - name: Start, migrate and seed the database
         run: |
+          npm run db:up
           npm run db:migrate
           npm run db:seed
 
       - name: Check database request budgets and atomic writes
         run: TEST_DATABASE_URL="$DATABASE_URL" npm run test:integration
 
-      # Browsers are ~150MB and change only with the Playwright version, which
-      # moves with the lockfile.
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-firefox-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Playwright
-        # The system libraries a browser links against live outside that cache, so
-        # they are installed either way; only the download is skipped on a hit.
-        run: |
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            npx playwright install-deps chromium firefox
-          else
-            npx playwright install --with-deps chromium firefox
-          fi
-
-      # Builds and starts the site itself - see `webServer` in
-      # playwright.config.ts. Nothing here sets PLAYWRIGHT_CHANNEL: the runner can
-      # run Playwright's own pinned Chromium, which is the browser everyone should
-      # be tested against. The override exists for developer machines on an OS it
-      # no longer builds for.
-      - name: Run the suite
-        run: npx playwright test
-
-      - name: Verify direct PostHog transport
-        run: npm run test:e2e:analytics-direct
-
-      - name: Verify development document hydration
-        run: E2E_PORT=3352 npx playwright test --config playwright.hydration.config.ts
-
-      - name: Verify Firefox hydration and restored filter state
-        run: PLAYWRIGHT_BROWSER=firefox E2E_PORT=3353 npx playwright test --config playwright.hydration.config.ts
-
-      - name: Verify isolated local cover uploads
-        run: E2E_HOST=localhost E2E_PORT=3351 npm run test:e2e:uploads
-
-      # Only on failure, and only for a fortnight. A passing run's report is
-      # noise; a failing one holds the trace, the screenshot and the accessibility
-      # snapshot that says which element was actually on top.
-      - name: Upload the report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-${{ github.run_id }}
-          path: |
-            playwright-report/
-            test-results/
-            test-results-uploads/
-            test-results-analytics-direct/
-          retention-days: 14
-
   deploy:
     # This job condition intentionally reads the repository/organization variable;
     # environment variables are unavailable until the job starts.
     if: github.event_name == 'push' && vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
-    needs: [check, e2e]
+    needs: [check, sql]
     # Do not interrupt an upload/activation already in progress. Quality jobs still
     # cancel superseded runs independently above.
     concurrency:
@@ -203,6 +120,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      deployments: read
+      checks: read
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'Production' || 'Preview' }}
       url: ${{ github.ref == 'refs/heads/main' && 'https://indrax.uk' || steps.staging.outputs.url }}
@@ -215,9 +134,9 @@ jobs:
       POSTHOG_PUBLIC_HOST: ${{ vars.POSTHOG_PUBLIC_HOST }}
       MEDIA_ORIGIN: ${{ vars.MEDIA_ORIGIN }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -230,6 +149,19 @@ jobs:
         run: |
           current_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq '.object.sha')
           test "$current_sha" = "$GITHUB_SHA" || { echo 'This revision has been superseded; deploy the current branch head.' >&2; exit 1; }
+
+      # Before anything remote is touched. Branch rules can be bypassed by an
+      # administrator; this cannot be, short of changing the workflow.
+      - name: Verify the release was staged and browser tested
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-release.mjs
+
+      - name: Verify the database is migrated
+        env:
+          MIGRATION_CHECK_DATABASE_URL: ${{ secrets.MIGRATION_CHECK_DATABASE_URL }}
+        run: node scripts/verify-migrations.mjs
 
       - name: Check Cloudflare credentials
         run: |
@@ -285,7 +217,7 @@ jobs:
 
       - name: Retain public staging deployment record
         if: always() && steps.staging.outcome == 'success'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: staging-deployment-${{ github.sha }}
           path: build/staging-deployment.json
