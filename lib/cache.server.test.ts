@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cachedRead, invalidateTags } from "./cache.server"
-import { getRequest, runWithRequest, serverEnv } from "./runtime.server"
+import * as runtime from "./runtime.server"
+
+const { getRequest, runWithRequest, serverEnv } = runtime
 
 function storage() {
   const values = new Map<string, string>()
@@ -93,6 +95,25 @@ describe("public revision cache", () => {
     expect(await request(env, () => cachedRead("posts", ["posts"], load))).not.toEqual(first)
     expect(kv.put).toHaveBeenCalledTimes(2)
     expect(kv.put.mock.calls[0][0]).not.toBe(kv.put.mock.calls[1][0])
+  })
+
+  it("keeps entries of sites that share the namespace apart, and invalidates both", async () => {
+    const { env } = storage()
+    vi.resetModules()
+    vi.doMock("@/config/site", () => ({ SITE_URL: "https://feat-card.previews.example" }))
+    // The same runtime context as `request`, with a second copy of the cache module.
+    vi.doMock("./runtime.server", () => runtime)
+    const preview = await import("./cache.server")
+    vi.doUnmock("@/config/site")
+    vi.doUnmock("./runtime.server")
+    const read = (cache: { cachedRead: typeof cachedRead }, value: string) =>
+      request(env, () => cache.cachedRead("post", ["posts"], async () => value))
+
+    expect(await read({ cachedRead }, "staging")).toBe("staging")
+    expect(await read(preview, "pull request")).toBe("pull request")
+    expect(await read({ cachedRead }, "unused")).toBe("staging")
+    await request(env, () => preview.invalidateTags("posts"))
+    expect(await read({ cachedRead }, "staging, updated")).toBe("staging, updated")
   })
 
   it("treats absent revisions as zero and increments them at an unchanged clock", async () => {

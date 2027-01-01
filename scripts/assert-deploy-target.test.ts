@@ -174,6 +174,28 @@ it("compares staging bindings under the parent Worker and requires its build man
   await expect(verifyDeploymentTarget("staging")).rejects.toThrow("Build manifest")
 })
 
+it("accepts a pull request build on staging's resources only for its own branch", async () => {
+  vi.stubEnv("WORKERS_CI_BRANCH", "feat/card")
+  readConfig.mockReset().mockReturnValue({ ...target, name: "indrax", previews: preview })
+  const manifest = {
+    target: "pull-request",
+    ...getDeploymentTarget("staging"),
+    previewName: "feat-card",
+    siteUrl: "https://feat-card.previews.indrax.uk",
+  }
+  readFile.mockResolvedValue(JSON.stringify(manifest))
+  await expect(verifyDeploymentTarget("pull-request")).resolves.toBeUndefined()
+  vi.stubEnv("WORKERS_CI_BRANCH", "feat/other")
+  await expect(verifyDeploymentTarget("pull-request")).rejects.toThrow("Build manifest")
+  readConfig.mockReturnValue({
+    ...target,
+    name: "indrax",
+    previews: { ...preview, kv_namespaces: target.kv_namespaces },
+  })
+  await expect(verifyDeploymentTarget("pull-request")).rejects.toThrow("isolated")
+  vi.unstubAllEnvs()
+})
+
 it.each(["kv_namespaces", "d1_databases", "r2_buckets", "ratelimits"] as const)(
   "rejects shared production resources in %s independently of source comparison",
   (field) => {

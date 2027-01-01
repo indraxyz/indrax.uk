@@ -124,6 +124,7 @@ jobs:
       contents: read
       deployments: read
       checks: read
+      pull-requests: read
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'Production' || 'Preview' }}
       url: ${{ github.ref == 'refs/heads/main' && 'https://indrax.uk' || steps.staging.outputs.url }}
@@ -223,6 +224,15 @@ jobs:
         env:
           PREVIEW_MAINTENANCE_TOKEN: ${{ secrets.PREVIEW_MAINTENANCE_TOKEN }}
         run: node scripts/preview-maintenance.mjs
+
+      # Housekeeping for Cloudflare's pull request Previews, which are never deleted on
+      # their own. A failure here says nothing about the staging release.
+      - name: Delete Previews of closed pull requests
+        if: github.ref == 'refs/heads/develop'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/prune-previews.mjs
 
       - name: Retain public staging deployment record
         if: always() && steps.staging.outcome == 'success'

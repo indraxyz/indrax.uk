@@ -245,8 +245,9 @@ See [development and deployment workflow](docs/development-and-deployment.md) fo
 feature PRs, staging promotion, required release review and production verification.
 
 GitHub Actions is the deployment owner. Both quality jobs must pass; deployment
-runs only on enabled pushes to `develop`/`main`. Keep Workers dashboard Git Builds
-disconnected. Deployments have two targets:
+runs only on enabled pushes to `develop`/`main`. Cloudflare Workers Builds gives every
+other branch a [pull request Preview](docs/development-and-deployment.md#pull-request-previews)
+and deploys neither target. Deployments have two targets:
 
 | Branch    | GitHub environment | Target                                 | Domain                       |
 | --------- | ------------------ | -------------------------------------- | ---------------------------- |
@@ -293,7 +294,7 @@ also need the cache `revalidations` table initialized. PostgreSQL migrations rem
 a reviewed release step; CI migration/seeding targets only its throwaway local
 database.
 Repository checks cannot prove runtime secrets, database isolation, environment
-protection rules or disabled dashboard Git Builds; verify those in the target
+protection rules or the Workers Builds commands; verify those in the target
 account before a production release.
 
 Promote current `develop` through a release PR into `main`. Main requires
