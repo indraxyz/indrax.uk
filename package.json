@@ -58,7 +58,6 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/static-renderer": "^3.35.3",
     "better-auth": "^1.7.32",
-    "buffer": "^6.0.3",
     "cf-workers-og": "^3.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
