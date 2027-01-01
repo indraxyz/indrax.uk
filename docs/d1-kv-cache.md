@@ -27,7 +27,7 @@ the request context for public routes and API handlers.
 1. `cachedRead` memoizes a result within the current Request, including its lifetime.
 2. Previously uncached tag revisions are fetched in one parameterized D1 request.
    A missing tag row means revision `0`; overlapping reads reuse pending promises.
-3. It hashes the logical key, tags, revisions and lifetime into a KV key starting
+3. It hashes the site address, logical key, tags, revisions and lifetime into a KV key starting
    with `react-router:v2:`. Previous namespace entries cannot bypass the policy.
 4. A valid entry returns its `data` only while its absolute `expiresAt` is current.
    Public results retain **3,600 seconds from read start**, including absence and

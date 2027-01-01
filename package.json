@@ -33,6 +33,8 @@
     "test:e2e:ui": "playwright test --ui",
     "build:production": "CLOUDFLARE_ENV= DEPLOYMENT_TARGET=production npm run build",
     "build:staging": "CLOUDFLARE_ENV= DEPLOYMENT_TARGET=staging npm run build",
+    "cloudflare:build": "node scripts/cloudflare-preview.mjs build",
+    "cloudflare:deploy": "node scripts/cloudflare-preview.mjs deploy",
     "deploy:staging": "npm run build:staging && node scripts/assert-deploy-target.mjs staging && node scripts/deploy-staging.mjs"
   },
   "dependencies": {

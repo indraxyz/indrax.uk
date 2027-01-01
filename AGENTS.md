@@ -128,13 +128,15 @@ policies in `lib/uploads/`.
 ## Workflow
 
 Branch from `develop`, PR into `develop`. GitHub `Preview` deployments always target the named `develop` Preview under
-`indrax` at `develop.previews.indrax.uk`. There is no legacy Worker fallback or
-named Wrangler environment. Keep live DNS/TLS, secrets and OAuth preparation
+`indrax` at `develop.previews.indrax.uk`. Other branches get
+`<branch>.previews.indrax.uk` from Cloudflare Workers Builds
+(`scripts/cloudflare-preview.mjs`), on staging's data. There is no legacy Worker fallback
+or named Wrangler environment. Keep live DNS/TLS, secrets and OAuth preparation
 separate from code validation; see `docs/workers-previews-migration-spec.md`.
 Production Cron remains; Previews use the protected cleanup test route after
 deployment or manual dispatch and have no hourly schedule.
 Production ships only via a `develop` to `main` release PR. CI (`.github/workflows/ci.yml`)
-runs `check` and `sql` on every PR and owns all deployments. Browser suites (`e2e`,
+runs `check` and `sql` on every PR and owns staging and production. Browser suites (`e2e`,
 `.github/workflows/release.yml`) run on release PRs only, so run the specs near your
 change locally. Production deploys only a merge commit whose content passed `e2e` and
 staging (`scripts/verify-release.mjs`).
