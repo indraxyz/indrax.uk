@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/config/site"
 import { getExecutionContext, getRequest, getRuntimeEnv } from "./runtime.server"
 import { logServerError } from "./observability"
 
@@ -83,7 +84,8 @@ async function read<T>(
   try {
     const revisions = await versions(tags, db, cache)
     const bytes = new TextEncoder().encode(
-      JSON.stringify([key, tags, revisions, lifetimeSeconds, Boolean(freshUntil)])
+      // Pull request Previews share staging's namespace, so each site keeps its own entries.
+      JSON.stringify([SITE_URL, key, tags, revisions, lifetimeSeconds, Boolean(freshUntil)])
     )
     const digest = await crypto.subtle.digest("SHA-256", bytes)
     const hash = Array.from(new Uint8Array(digest), (byte) =>

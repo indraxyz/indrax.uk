@@ -228,6 +228,6 @@ OAuth callback before enabling deployments.
 local Workerd preview commands remain separate from remote Preview deployment.
 An owner-approved `develop` → `main` PR promotes the
 release; enabled main pushes use `Production` and `indrax`. GitHub Actions owns
-deployment, and Cloudflare Git Builds stays disconnected. See the
+both deployments; Cloudflare Workers Builds serves pull request Previews only. See the
 [development and deployment workflow](development-and-deployment.md) for CI,
 review/protection requirements, environment variables and release verification.

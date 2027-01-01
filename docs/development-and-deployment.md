@@ -64,8 +64,9 @@ when an advisory names one: a stale pin can hold a dependency on a vulnerable ve
 
 ## Branches and deployment ownership
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) owns deployment. Cloudflare
-Workers dashboard Git Builds must remain disconnected to avoid a second pipeline.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) owns staging and
+production. Cloudflare Workers Builds serves [pull request Previews](#pull-request-previews)
+only, and does nothing for these two branches.
 
 | Push branch | GitHub environment | Target                                 | Domain                       |
 | ----------- | ------------------ | -------------------------------------- | ---------------------------- |
@@ -176,6 +177,67 @@ It creates no synthetic events; verify consented browser event delivery in the
 matching PostHog project separately. See [analytics setup](posthog-gateway.md).
 A failed smoke step can follow an already active Worker deployment: inspect the
 live version and failure before retrying or choosing rollback.
+
+## Pull request Previews
+
+Every other branch gets its own Preview at `https://<branch>.previews.indrax.uk`, built
+by Cloudflare Workers Builds so that it uses no GitHub Actions minutes. Cloudflare posts
+the link on the pull request. `feat/card` becomes `feat-card`; names over 50 characters
+are cut and end in a hash. Branches that differ only in punctuation or case share one.
+
+- `scripts/cloudflare-preview.mjs` exits without deploying for `main` and `develop`.
+  Names that would take a staging or production address are refused. Dependabot branches
+  get no Preview, so unread dependency code never receives its secrets.
+- A Preview uses staging's database, D1, R2 and KV, so an edit, upload or reaction made
+  there changes staging. Cached pages are kept per site address.
+- A branch with a migration that staging lacks stops before it builds. Merge it first.
+- It is public and sends `noindex`. Only the allowed GitHub account can sign in.
+- It does not wait for the GitHub checks, and a failed Preview does not block a merge.
+- The staging deploy deletes Previews of closed pull requests whose branch is gone.
+  Remove any other with `npx wrangler preview delete --name <preview>`.
+
+### Connect Cloudflare Workers Builds
+
+Do this only after the scripts are on `main`. Connected earlier, Cloudflare would build
+`main` with commands that do not exist there, or deploy it with its default ones.
+
+1. Create a **separate** GitHub OAuth App for pull request Previews. Set the callback to
+   `https://previews.indrax.uk/api/auth/callback/github` and turn on wildcard matching
+   for it, so each branch's subdomain is accepted. Leave the staging and production Apps
+   on exact callbacks.
+2. In the Previews Base settings of the `indrax` Worker, set these **runtime** secrets.
+   New Previews copy them once; change an existing one with
+   `wrangler preview secret put <NAME> --name <preview>`.
+
+   | Secret                                     | Value                                             |
+   | ------------------------------------------ | ------------------------------------------------- |
+   | `DATABASE_URL`                             | Staging's pooled connection string                |
+   | `BETTER_AUTH_SECRET`                       | A new random value, not staging's or production's |
+   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | The App from step 1                               |
+   | `ALLOWED_GITHUB_ID`                        | Your numeric GitHub ID                            |
+
+   Never put production values or `PREVIEW_MAINTENANCE_TOKEN` there.
+
+3. In the Worker's build settings, enter the commands **before** the first build:
+
+   | Setting                   | Value                       |
+   | ------------------------- | --------------------------- |
+   | Production branch         | `main`                      |
+   | Build command             | `npm run cloudflare:build`  |
+   | Deploy command            | `npm run cloudflare:deploy` |
+   | Preview command           | `npm run cloudflare:deploy` |
+   | Builds for other branches | On                          |
+
+   Add the build variable `NODE_VERSION=24`, and for Previews the build secret
+   `MIGRATION_CHECK_DATABASE_URL` with staging's read-only login.
+
+4. Push a small branch. Check its address, the pull request comment and sign-in, and that
+   the builds for `develop` and `main` say "Nothing to do".
+
+Every build receives Cloudflare's build token, which can also change production. Anyone
+who can push a branch can therefore use it, so keep write access to this repository
+limited. To stop, disconnect the repository in Cloudflare: staging and production do not
+depend on it.
 
 ## Preview bootstrap and cleanup
 

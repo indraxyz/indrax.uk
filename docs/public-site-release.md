@@ -5,7 +5,7 @@
 Reviewed develop-targeted PRs on 2026-10-09. The main implementation context is:
 
 - [#48](https://github.com/indraxyz/indrax.uk/pull/48): isolate deployment targets;
-  GitHub Actions owns deployment and Workers dashboard Git Builds stays disconnected.
+  GitHub Actions owns deployment. Workers Builds later took on pull request Previews only.
 - [#52](https://github.com/indraxyz/indrax.uk/pull/52): reduce Worker CPU and
   speculative navigation requests; introduce isolated KV/D1 revision caching.
 - [#53](https://github.com/indraxyz/indrax.uk/pull/53): batch Neon reads and writes,
@@ -173,7 +173,7 @@ remain separately configured on each deployed Worker and are not uploaded from
 local `.env.local` or the CI fixture environment.
 
 Production environment approvals/branch restrictions, Cloudflare API token scope,
-remote database separation, D1 initialization and dashboard Git Builds state need
+remote database separation, D1 initialization and the Workers Builds commands need
 account-level evidence. Do not infer those controls from a passing local dry run.
 No production migration or deployment is part of local validation.
 
