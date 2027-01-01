@@ -29,18 +29,22 @@ GitHub Actions runs these jobs on PRs and pushes to `develop`/`main`:
 | `check` | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
 | `e2e`   | Disposable migrated/seeded SQL integration, Chromium browser/HTTP tests, development hydration and isolated local R2 upload coverage             |
 
-Audit reports findings without blocking the job. Quality jobs cancel superseded
+`dependency-review` runs on PRs only and fails when the PR itself introduces a
+dependency version with a high or critical advisory. `npm audit` in `check` covers
+the whole lockfile and only warns. Quality jobs cancel superseded
 runs. Test output, skips and retries determine what was verified; a green local
 subset does not establish live OAuth, remote uploads or production readiness.
 
-Dependency updates follow the same staging path. The current
-[Dependabot configuration](../.github/dependabot.yml) omits `target-branch`, so
-scheduled dependency PRs default to `main`; do not assume they already target
-`develop`. A dependency PR into main cannot obtain its own Preview deployment
-through this workflow: only develop/main pushes deploy. Retarget or recreate
-routine and security dependency changes against `develop` as appropriate, review
-and merge them there, wait for Preview success on the exact release revision, and
-promote through the develop-to-main release PR. Recheck the diff after retargeting.
+Dependency updates follow the same staging path. The
+[Dependabot configuration](../.github/dependabot.yml) targets `develop` for routine
+updates. React Router's runtime and dev packages share one group because they must
+move together, and `posthog-js` has its own so an analytics regression does not hold
+back other updates. GitHub raises security updates against the default branch
+whatever `target-branch` says: retarget those PRs to `develop`, recheck the diff,
+and promote through the develop-to-main release PR.
+
+Versions in `overrides` (`package.json`) are not raised by Dependabot. Recheck them
+when an advisory names one: a stale pin can hold a dependency on a vulnerable version.
 
 ## Branches and deployment ownership
 

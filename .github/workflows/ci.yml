@@ -57,10 +57,23 @@ jobs:
 
       # Advisories appear between commits, not because of them, so this reports
       # rather than blocks - a high finding in a transitive dependency should not
-      # stop an unrelated fix from merging. `npm audit` exits non-zero on any
-      # finding, hence the guard.
+      # stop an unrelated fix from merging. It warns on the run so the finding is
+      # seen; `dependency-review` below is what blocks a pull request that adds one.
       - name: Audit
-        run: npm audit --audit-level=high || true
+        run: npm audit --audit-level=high || echo "::warning title=npm audit::High or critical advisories match the lockfile."
+
+  # Blocks a pull request that itself introduces a known-vulnerable version. Unlike
+  # the audit above it looks only at what the pull request changes, so an advisory
+  # published overnight never stops an unrelated fix.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
 
   # The suite that actually opens the site.
   #
