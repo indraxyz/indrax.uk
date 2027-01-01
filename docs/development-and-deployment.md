@@ -24,10 +24,17 @@ production OAuth, database or ingestion credentials. `npm run preview` builds an
 
 GitHub Actions runs these jobs on PRs and pushes to `develop`/`main`:
 
-| Job     | Required coverage                                                                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `check` | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
-| `e2e`   | Disposable migrated/seeded SQL integration, Chromium browser/HTTP tests, development hydration and isolated local R2 upload coverage             |
+| Job                  | Required coverage                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check`              | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
+| `e2e`                | Disposable migrated/seeded SQL integration, Chromium browser/HTTP tests, development hydration and isolated local R2 upload coverage             |
+| `release-provenance` | PRs into `main` only: the source is this repository's `develop`, and staging has verified that exact revision                                    |
+
+`e2e` is the combined result of the `e2e-suite` matrix: three shards of the browser
+`reads` project, `writes`, `sql` and `runtimes`. They run at the same time, each with
+its own runner, database and build. Branch rules and deploys wait for `e2e` only, so
+suites can be added or resharded without changing repository settings. Actions are
+pinned to commit SHAs; Dependabot updates the SHA and its version comment together.
 
 Audit reports findings without blocking the job. Quality jobs cancel superseded
 runs. Test output, skips and retries determine what was verified; a green local
@@ -59,6 +66,28 @@ repository's deployment configuration. Production keeps its hourly Cron.
 Staging retains its existing isolated Neon, KV, D1 and R2 resources; their legacy
 resource names do not select or deploy a Worker. See the
 [migration specification](workers-previews-migration-spec.md).
+
+Before changing anything remote, the deploy job makes two checks:
+
+- **Release provenance** (`main` only, `scripts/verify-release.mjs`): the commit is a
+  two-parent merge, its content is identical to the merged `develop` revision, and the
+  latest staging deployment of that revision succeeded. Squash, rebase and direct
+  pushes do not deploy. A staging deployment that succeeded and was then replaced by
+  a newer one still counts; a failed rerun does not.
+- **Migrations** (`scripts/verify-migrations.mjs`): every migration in the revision is
+  applied to the target database with the same SQL. It reads history in a read-only
+  transaction and never migrates. It needs the `MIGRATION_CHECK_DATABASE_URL` secret
+  in each GitHub environment, and only warns while that is missing.
+
+Use a separate database login for that secret, limited to reading migration history.
+Run this on each database with its own password, then store the direct (not pooled)
+connection string for the login as the secret:
+
+```sql
+create role migration_check login password '<generated>';
+grant usage on schema drizzle to migration_check;
+grant select on drizzle.__drizzle_migrations to migration_check;
+```
 
 Deployment runs only after `check` and `e2e` pass and the repository/organization
 variable `CLOUDFLARE_DEPLOY_ENABLED` equals `true`. An environment-scoped copy
@@ -243,6 +272,8 @@ Keep release readiness evidence in the PR so it stays tied to the revision.
 - Passing GitHub Actions `check` and `e2e` checks with the branch up to date.
 - A successful deployment to the GitHub `Preview` environment for the release
   revision before merging. A local preview or PR build is not that deployment.
+  `release-provenance` checks this on the PR; if it ran before staging finished,
+  rerun it. Merge with a merge commit, or the production deploy stops.
 - Block force pushes and branch deletion.
 
 These protections are GitHub repository settings, separate from the checked-in

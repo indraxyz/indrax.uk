@@ -496,9 +496,11 @@ and public visit tabs, publish/archive/delete confirmations and retry behavior,
 active-list refresh without dropping filters/page state, and mobile/keyboard use.
 The editor action suite also runs when the shared action or status dialog changes.
 
-CI runs the dedicated development hydration configuration after the production
-browser suite and before isolated uploads. Its separate Vite cache avoids mixing
-development dependency output with production checks. Final shipping verification
+CI runs the dedicated development hydration configuration in the `runtimes` suite,
+between direct analytics and isolated uploads, on a different runner from the
+production browser suite. CI also runs `writes` with `--no-deps`: each suite has its
+own database, so it need not wait for `reads`. Keep the dependency for local runs,
+which share one database. Final shipping verification
 uses a fresh local database, applies all migrations and seeds repository fixtures
 before running SQL integration and the full production browser suite.
 

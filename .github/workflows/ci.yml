@@ -28,9 +28,9 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -71,12 +71,41 @@ jobs:
   # nothing so every duplicate part number would have reached the author as a 500.
   # Seeded-content and authenticated specs skip without their fixture environment,
   # so a database-free smoke run cannot establish the same coverage.
-  e2e:
+  #
+  # Split into suites that run at the same time. Each has its own runner, database
+  # and build, so they share no state: that is also why `writes` can drop its
+  # dependency on `reads`, which only exists to keep the two apart on one database.
+  # The `e2e` job below is the single result that branch rules and deploys wait for.
+  e2e-suite:
+    name: e2e (${{ matrix.suite }})
     concurrency:
-      group: e2e-${{ github.ref }}
+      group: e2e-${{ matrix.suite }}-${{ github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: reads-1
+            run: npx playwright test --project=reads --shard=1/3
+          - suite: reads-2
+            run: npx playwright test --project=reads --shard=2/3
+          - suite: reads-3
+            run: npx playwright test --project=reads --shard=3/3
+          - suite: writes
+            run: npx playwright test --project=writes --no-deps
+          # Database request budgets and atomic writes.
+          - suite: sql
+            run: TEST_DATABASE_URL="$DATABASE_URL" npm run test:integration
+          # Runtimes other than the production build: direct PostHog transport,
+          # development hydration in Chromium and Firefox, and local cover uploads.
+          - suite: runtimes
+            run: |
+              npm run test:e2e:analytics-direct
+              E2E_PORT=3352 npx playwright test --config playwright.hydration.config.ts
+              PLAYWRIGHT_BROWSER=firefox E2E_PORT=3353 npx playwright test --config playwright.hydration.config.ts
+              E2E_HOST=localhost E2E_PORT=3351 npm run test:e2e:uploads
 
     env:
       # The same stack `npm run db:up` starts locally, on the same ports, from the
@@ -100,9 +129,9 @@ jobs:
       GITHUB_CLIENT_SECRET: ci-only
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -119,19 +148,18 @@ jobs:
           npm run db:migrate
           npm run db:seed
 
-      - name: Check database request budgets and atomic writes
-        run: TEST_DATABASE_URL="$DATABASE_URL" npm run test:integration
-
       # Browsers are ~150MB and change only with the Playwright version, which
       # moves with the lockfile.
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v6
+        if: matrix.suite != 'sql'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-firefox-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright
+        if: matrix.suite != 'sql'
         # The system libraries a browser links against live outside that cache, so
         # they are installed either way; only the download is skipped on a hit.
         run: |
@@ -147,34 +175,58 @@ jobs:
       # be tested against. The override exists for developer machines on an OS it
       # no longer builds for.
       - name: Run the suite
-        run: npx playwright test
-
-      - name: Verify direct PostHog transport
-        run: npm run test:e2e:analytics-direct
-
-      - name: Verify development document hydration
-        run: E2E_PORT=3352 npx playwright test --config playwright.hydration.config.ts
-
-      - name: Verify Firefox hydration and restored filter state
-        run: PLAYWRIGHT_BROWSER=firefox E2E_PORT=3353 npx playwright test --config playwright.hydration.config.ts
-
-      - name: Verify isolated local cover uploads
-        run: E2E_HOST=localhost E2E_PORT=3351 npm run test:e2e:uploads
+        run: ${{ matrix.run }}
 
       # Only on failure, and only for a fortnight. A passing run's report is
       # noise; a failing one holds the trace, the screenshot and the accessibility
       # snapshot that says which element was actually on top.
       - name: Upload the report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ github.run_id }}
+          name: playwright-report-${{ matrix.suite }}-${{ github.run_id }}
           path: |
             playwright-report/
             test-results/
             test-results-uploads/
             test-results-analytics-direct/
+          if-no-files-found: ignore
           retention-days: 14
+
+  # One stable check name, whatever the suites above are called. `always()` matters:
+  # without it a failed suite would skip this job, and a skipped required check passes.
+  e2e:
+    if: always()
+    needs: e2e-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every suite
+        env:
+          RESULT: ${{ needs.e2e-suite.result }}
+        run: test "$RESULT" = success || { echo "Browser and database suites finished as $RESULT." >&2; exit 1; }
+
+  # A release into main must come from develop, at a revision staging has verified.
+  # The deploy job repeats this for the merge commit itself.
+  release-provenance:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # Node built-ins only, so there is nothing to install.
+      - name: Verify the staged release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-release.mjs
 
   deploy:
     # This job condition intentionally reads the repository/organization variable;
@@ -190,6 +242,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      deployments: read
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'Production' || 'Preview' }}
       url: ${{ github.ref == 'refs/heads/main' && 'https://indrax.uk' || steps.staging.outputs.url }}
@@ -202,9 +255,9 @@ jobs:
       POSTHOG_PUBLIC_HOST: ${{ vars.POSTHOG_PUBLIC_HOST }}
       MEDIA_ORIGIN: ${{ vars.MEDIA_ORIGIN }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -217,6 +270,19 @@ jobs:
         run: |
           current_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq '.object.sha')
           test "$current_sha" = "$GITHUB_SHA" || { echo 'This revision has been superseded; deploy the current branch head.' >&2; exit 1; }
+
+      # Before anything remote is touched. Branch rules can be bypassed by an
+      # administrator; this cannot be, short of changing the workflow.
+      - name: Verify the release was staged
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-release.mjs
+
+      - name: Verify the database is migrated
+        env:
+          MIGRATION_CHECK_DATABASE_URL: ${{ secrets.MIGRATION_CHECK_DATABASE_URL }}
+        run: node scripts/verify-migrations.mjs
 
       - name: Check Cloudflare credentials
         run: |
@@ -272,7 +338,7 @@ jobs:
 
       - name: Retain public staging deployment record
         if: always() && steps.staging.outcome == 'success'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: staging-deployment-${{ github.sha }}
           path: build/staging-deployment.json
