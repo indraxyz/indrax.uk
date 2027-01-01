@@ -60,7 +60,7 @@ export const stackGroups = [
   {
     icon: Layers3,
     title: "Interface",
-    tools: "React Router 8.4 · React 19 · TypeScript · Tailwind CSS 4 · Base UI · Embla",
+    tools: "React Router 8.5 · React 19 · TypeScript · Tailwind CSS 4 · Base UI · Embla",
     detail:
       "The home, resume, and Stack pages arrive as server-rendered HTML, as do published articles. Writing lists load in the browser. Home Writing and the resume’s Tech Stack and Portfolio share responsive Embla carousels, with dragging, keyboard navigation and reduced-motion support. The admin is a separate React app that shares the public site’s styles and accessible Base UI components. Both headers hide when scrolling down and return when scrolling up or receiving keyboard focus.",
     reason:

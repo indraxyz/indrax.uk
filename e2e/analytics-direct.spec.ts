@@ -102,7 +102,7 @@ test("direct CSP permits installed remote replay and performance scripts", async
     await expect.poll(() => analytics.captured(event), { timeout: 25_000 }).toBe(true)
   }
   for (const script of [
-    "/config.js",
+    "/config",
     "/lazy-recorder.js",
     "/web-vitals-with-attribution.js",
     "/dead-clicks-autocapture.js",

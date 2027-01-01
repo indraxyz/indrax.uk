@@ -5,22 +5,37 @@
 # drizzle-kit, then sharp and js-yaml. Each was found by running `npm audit` at
 # the right moment, which is not a control. This is the control.
 #
-# Security updates need no configuration: GitHub raises those as soon as an
-# advisory matches the lockfile, regardless of the schedule below. What this file
-# adds is the routine upkeep that stops the tree drifting so far behind that the
-# security bump is a major version with breaking changes attached.
+# Security updates are a repository setting (Settings > Advanced Security), not part
+# of this file, and GitHub always raises them against the default branch. Retarget
+# those to develop. What this file adds is the routine upkeep that stops the tree
+# drifting so far behind that the security bump is a major version with breaking
+# changes attached.
+#
+# `target-branch` is set on every entry because releases reach main only from develop.
 version: 2
 
 updates:
   - package-ecosystem: npm
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
-    # One PR for the routine churn rather than fifteen. Majors stay separate,
+    # One PR for the routine churn rather than fifteen. Other majors stay separate,
     # because those are the ones that need reading rather than merging.
+    #
+    # A dependency joins the first group that matches it, so the order matters. React
+    # Router's runtime and dev packages peer on each other exactly, and the
+    # production/development split alone raised them in separate pull requests that
+    # could never install, so this group takes majors too. PostHog is on its own because the browser suite asserts on
+    # what it sends, and its changes have held back every other production bump.
     groups:
+      react-router:
+        patterns: ["react-router", "@react-router/*"]
+      analytics:
+        patterns: ["posthog-js"]
+        update-types: [minor, patch]
       production:
         dependency-type: production
         update-types: [minor, patch]
@@ -36,6 +51,7 @@ updates:
   # what raises new releases.
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday

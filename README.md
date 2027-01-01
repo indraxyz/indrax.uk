@@ -1,7 +1,7 @@
 # Indra Cahya Edytya — portfolio and writing
 
 Personal home page, resume, writing archive, and single-author admin built with
-React Router **8.4.0**, React, TypeScript, and Tailwind CSS v4 on Cloudflare Workers.
+React Router **8.5.5**, React, TypeScript, and Tailwind CSS v4 on Cloudflare Workers.
 The public site uses Framework Mode; the admin is an independent CSR application.
 
 ## Rendering and data
