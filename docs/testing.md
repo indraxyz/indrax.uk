@@ -498,7 +498,7 @@ The editor action suite also runs when the shared action or status dialog change
 
 CI runs the dedicated development hydration configuration in the `runtimes` suite,
 between direct analytics and isolated uploads, on a different runner from the
-production browser suite. CI also runs `writes` with `--no-deps`: each suite has its
+production browser suite. Both run on release PRs into `main` only. CI also runs `writes` with `--no-deps`: each suite has its
 own database, so it need not wait for `reads`. Keep the dependency for local runs,
 which share one database. Final shipping verification
 uses a fresh local database, applies all migrations and seeds repository fixtures

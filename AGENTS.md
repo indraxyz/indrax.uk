@@ -134,6 +134,7 @@ separate from code validation; see `docs/workers-previews-migration-spec.md`.
 Production Cron remains; Previews use the protected cleanup test route after
 deployment or manual dispatch and have no hourly schedule.
 Production ships only via a `develop` to `main` release PR. CI (`.github/workflows/ci.yml`)
-runs `check` and `e2e` jobs and owns all deployments. `e2e` combines the parallel
-`e2e-suite` matrix. Production deploys only a merge commit whose content staging has
-verified (`scripts/verify-release.mjs`).
+runs `check` and `sql` on every PR and owns all deployments. Browser suites (`e2e`,
+`.github/workflows/release.yml`) run on release PRs only, so run the specs near your
+change locally. Production deploys only a merge commit whose content passed `e2e` and
+staging (`scripts/verify-release.mjs`).

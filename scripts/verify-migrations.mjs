@@ -16,9 +16,13 @@ import { readMigrationFiles } from "drizzle-orm/migrator"
 export function migrationProblems(required, applied) {
   if (!applied) return ["The database has no Drizzle migration history."]
   const hashes = new Map(applied.map((row) => [Number(row.created_at), row.hash]))
+  const latest = Math.max(...hashes.keys())
   return required.flatMap(({ hash, folderMillis }, index) => {
     const name = `Migration ${String(index).padStart(4, "0")}`
     const found = hashes.get(folderMillis)
+    // Drizzle applies only what is newer than the last applied migration.
+    if (!found && folderMillis < latest)
+      return [`${name} is older than the last applied one, so Drizzle skips it: regenerate it.`]
     if (!found) return [`${name} has not been applied.`]
     return found === hash ? [] : [`${name} was applied with different SQL.`]
   })
@@ -66,7 +70,9 @@ async function main() {
   }
   const problems = migrationProblems(required, applied)
   if (problems.length)
-    throw new Error(`${problems.join(" ")} Apply pending migrations, then rerun the deployment.`)
+    throw new Error(
+      `${problems.join(" ")} Bring the database up to date, then rerun the deployment.`
+    )
   console.log(`All ${required.length} migrations are applied.`)
 }
 

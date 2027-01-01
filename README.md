@@ -298,10 +298,10 @@ account before a production release.
 
 Promote current `develop` through a release PR into `main`. Main requires one
 reviewer approval, dismisses stale approvals after new commits, requires resolved
-review conversations, up-to-date GitHub Actions `check`/`e2e` checks and a successful
+review conversations, up-to-date GitHub Actions `check`/`sql`/`e2e` checks and a successful
 `Preview` environment deployment. Protections apply to administrators and block
 force pushes and deletion. Production deploys only a merge commit whose content
-staging has verified. The owner reviews the release before merging; merging
+browser tests and staging have verified. The owner reviews the release before merging; merging
 triggers the Production pipeline. These controls are GitHub repository settings.
 
 Invocation logs redact URL query strings to protect OAuth codes and preview tokens.

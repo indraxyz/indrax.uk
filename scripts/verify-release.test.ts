@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest"
 import {
   githubReader,
+  verifyBrowserTested,
   verifyProductionCommit,
   verifyReleasePullRequest,
   verifyStaged,
@@ -94,14 +95,41 @@ it("accepts only this repository's develop branch as a release source", async ()
     await expect(verifyReleasePullRequest(read, rejected, repository)).rejects.toThrow("Only this")
 })
 
+const checkRun = (id: number, conclusion: string | null, slug = "github-actions") => ({
+  id,
+  name: "e2e",
+  conclusion,
+  app: { slug },
+})
+
+it.each([
+  ["never ran", []],
+  ["failed", [checkRun(1, "failure")]],
+  ["was skipped", [checkRun(1, "skipped")]],
+  ["is still running", [checkRun(1, null)]],
+  ["failed on its latest run", [checkRun(2, "failure"), checkRun(1, "success")]],
+  ["was reported by another app", [checkRun(1, "success", "other-app")]],
+])("rejects a release whose browser suite %s", async (_name, check_runs) => {
+  const read = reader({ [`commits/${source}/check-runs`]: { check_runs } })
+  await expect(verifyBrowserTested(read, source)).rejects.toThrow("Browser tests")
+})
+
 const commits = (tree = "tree", parents = [{ sha: base }, { sha: source }]) => ({
   ...staged([status(1, "success")]),
+  [`commits/${source}/check-runs`]: {
+    check_runs: [checkRun(2, "success"), checkRun(1, "failure")],
+  },
   [`commits/${merge}`]: { sha: merge, parents, commit: { tree: { sha: "tree" } } },
   [`commits/${source}`]: { sha: source, commit: { tree: { sha: tree } } },
 })
 
 it("accepts a merge commit whose content matches the staged revision", async () => {
   await expect(verifyProductionCommit(reader(commits()), merge)).resolves.toBe(1)
+})
+
+it("blocks production when the merged revision was not browser tested", async () => {
+  const routes = { ...commits(), [`commits/${source}/check-runs`]: { check_runs: [] } }
+  await expect(verifyProductionCommit(reader(routes), merge)).rejects.toThrow("Browser tests")
 })
 
 it("rejects direct, squash and differing production content", async () => {

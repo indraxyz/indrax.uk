@@ -61,6 +61,24 @@ export async function verifyStaged(read, sha) {
   return latest.id
 }
 
+/**
+ * The browser suites must have passed on the release pull request. They do not run on
+ * pushes, so this is the only thing between an untested merge and production.
+ *
+ * @param {Read} read
+ * @param {string} sha
+ */
+export async function verifyBrowserTested(read, sha) {
+  const { check_runs: runs } = await read(`commits/${sha}/check-runs?check_name=e2e&per_page=100`)
+  const latest = runs
+    .filter((/** @type {any} */ run) => run.name === "e2e" && run.app?.slug === "github-actions")
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => b.id - a.id)[0]
+  if (latest?.conclusion !== "success")
+    throw new Error(
+      `Browser tests have not passed for ${sha.slice(0, 12)}. Rerun them on the release pull request, then rerun this deployment.`
+    )
+}
+
 /** A release pull request comes from this repository's develop branch, already staged.
  * @param {Read} read
  * @param {any} pullRequest
@@ -76,7 +94,7 @@ export async function verifyReleasePullRequest(read, pullRequest, repository) {
   return verifyStaged(read, pullRequest.head.sha)
 }
 
-/** The production commit is a merge whose content is exactly what staging verified.
+/** The production commit is a merge whose content is exactly what was tested and staged.
  * @param {Read} read
  * @param {string} sha
  */
@@ -88,6 +106,7 @@ export async function verifyProductionCommit(read, sha) {
   const source = await read(`commits/${commit.parents[1].sha}`)
   if (!commit.commit?.tree?.sha || source.commit?.tree?.sha !== commit.commit.tree.sha)
     throw new Error("The merged content differs from the revision verified on staging.")
+  await verifyBrowserTested(read, source.sha)
   return verifyStaged(read, source.sha)
 }
 

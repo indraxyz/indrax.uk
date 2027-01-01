@@ -26,3 +26,9 @@ it("rejects a database that was never migrated", () => {
   expect(migrationProblems(required, null)).toHaveLength(1)
   expect(migrationProblems(required, [])).toHaveLength(2)
 })
+
+it("explains a migration that Drizzle would skip", () => {
+  expect(migrationProblems(required, [{ hash: "two", created_at: "2" }])).toEqual([
+    expect.stringContaining("Migration 0000 is older than the last applied one"),
+  ])
+})
