@@ -272,23 +272,21 @@ diff and verify the current develop revision on the active staging origin (the
 sign-in/out, save, publish/unpublish, uploads, public discovery, metadata and feeds.
 Keep release readiness evidence in the PR so it stays tied to the revision.
 
-`main` requires the following protections, including for administrators:
+Two repository rulesets, `Protect main` and `Protect develop`, apply to everyone and
+have no bypass list. Both require a pull request and block force pushes and deletion.
+No approval is required, because the repository has one maintainer.
 
-- A pull request with at least one eligible reviewer's approval; the author cannot
-  approve their own PR.
-- Dismiss stale approvals after new commits, and resolve all review conversations.
-- Passing GitHub Actions `check`, `sql` and `e2e` checks with the branch up to date.
-- A successful deployment to the GitHub `Preview` environment for the release
-  revision before merging. A local preview or PR build is not that deployment.
-  `release-provenance` checks this on the PR; if it ran before staging finished,
-  rerun it. Merge with a merge commit, or the production deploy stops.
-- Block force pushes and branch deletion.
+| Branch    | Required checks                             | Also                                       |
+| --------- | ------------------------------------------- | ------------------------------------------ |
+| `develop` | `check`, `sql`                              |                                            |
+| `main`    | `check`, `sql`, `e2e`, `release-provenance` | Merge commits only; conversations resolved |
 
-These protections are GitHub repository settings, separate from the checked-in
-workflow. Recheck them when repository access or workflow job names change. If a
-release PR has no eligible independent reviewer, arrange review rather than
-bypassing the approval requirement. New commits require renewed approval and
-current checks/deployment evidence.
+`release-provenance` is what requires the staging deployment. If it ran before staging
+finished, rerun it. `main` need not be merged back into `develop` first: GitHub tests
+the merge result, and the production deploy checks its content.
+
+Rulesets are GitHub repository settings, separate from the checked-in workflows. Update
+them when a job is renamed. A required check that no longer exists blocks every merge.
 
 Before merging, confirm Production CI credentials/build variables, the production
 GitHub OAuth App callback `https://indrax.uk/api/auth/callback/github`, numeric
@@ -301,8 +299,7 @@ on an uploaded version does not prove the active version has those bindings.
 Apply required PostgreSQL migrations through the matching direct migration
 connection as a reviewed release step. Never seed local fixtures remotely. Record
 the active known-good Worker version and a rollback plan compatible with any data
-changes. An eligible independent reviewer approves the PR; the owner makes the
-final merge decision. Merging triggers the gated main push pipeline. There is no
+changes. The owner makes the final merge decision. Merging triggers the gated main push pipeline. There is no
 automatic merge step.
 
 After deployment, confirm the actual active version, production canonical origins,

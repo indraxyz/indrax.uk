@@ -66,7 +66,7 @@ or production.
 The 2026-10-09 review above records implementation history, not the current release
 head or deployed version. Release PR [#66](https://github.com/indraxyz/indrax.uk/pull/66)
 tracks promotion from `develop` into `main`; use its current head, checks, Preview
-deployment and reviewer approval for release readiness. Previously recorded commit
+deployment for release readiness. Previously recorded commit
 counts and CI results must not be treated as evidence for a later revision.
 
 The owner has verified real staging GitHub sign-in/out and authenticated
@@ -105,9 +105,9 @@ optimizations later in this document are follow-ups, not release requirements.
    enabled, and to production before promotion. Worker deployment does not run
    PostgreSQL migrations. Do not run local fixture seeding as a release step.
 5. Open a develop-to-main release PR and review the full diff, which may contain
-   multiple develop features. Require one reviewer approval, current
-   up-to-date check/e2e checks and a successful Preview deployment. Resolve review
-   conversations and renew approval after new commits.
+   multiple develop features. It requires
+   `check`, `sql`, `e2e` and a successful Preview deployment. Resolve review
+   conversations before merging.
 6. Merge the approved release PR. GitHub Actions deploys main using the generated
    `build/server/wrangler.json`, targeting indrax and its production domains.
    CI first prepares `analytics_quota` and `analytics_replay_sessions` in the
