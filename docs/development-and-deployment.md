@@ -91,7 +91,7 @@ Before changing anything remote, the deploy job makes two checks:
 - **Migrations** (`scripts/verify-migrations.mjs`): every migration in the revision is
   applied to the target database with the same SQL. It reads history in a read-only
   transaction and never migrates. It needs the `MIGRATION_CHECK_DATABASE_URL` secret
-  in each GitHub environment, and only warns while that is missing.
+  in each GitHub environment, and stops the deploy when that is missing.
 
 Use a separate database login for that secret, limited to reading migration history.
 Run this on each database with its own password, then store the direct (not pooled)
@@ -339,23 +339,21 @@ diff and verify the current develop revision on the active staging origin (the
 sign-in/out, save, publish/unpublish, uploads, public discovery, metadata and feeds.
 Keep release readiness evidence in the PR so it stays tied to the revision.
 
-`main` requires the following protections, including for administrators:
+Two repository rulesets, `Protect main` and `Protect develop`, apply to everyone and
+have no bypass list. Both require a pull request and block force pushes and deletion.
+No approval is required, because the repository has one maintainer.
 
-- A pull request with at least one eligible reviewer's approval; the author cannot
-  approve their own PR.
-- Dismiss stale approvals after new commits, and resolve all review conversations.
-- Passing GitHub Actions `check`, `sql` and `e2e` checks with the branch up to date.
-- A successful deployment to the GitHub `Preview` environment for the release
-  revision before merging. A local preview or PR build is not that deployment.
-  `release-provenance` checks this on the PR; if it ran before staging finished,
-  rerun it. Merge with a merge commit, or the production deploy stops.
-- Block force pushes and branch deletion.
+| Branch    | Required checks                             | Also                                       |
+| --------- | ------------------------------------------- | ------------------------------------------ |
+| `develop` | `check`, `sql`, `dependency-review`         |                                            |
+| `main`    | `check`, `sql`, `e2e`, `release-provenance` | Merge commits only; conversations resolved |
 
-These protections are GitHub repository settings, separate from the checked-in
-workflow. Recheck them when repository access or workflow job names change. If a
-release PR has no eligible independent reviewer, arrange review rather than
-bypassing the approval requirement. New commits require renewed approval and
-current checks/deployment evidence.
+`release-provenance` is what requires the staging deployment. If it ran before staging
+finished, rerun it. `main` need not be merged back into `develop` first: GitHub tests
+the merge result, and the production deploy checks its content.
+
+Rulesets are GitHub repository settings, separate from the checked-in workflows. Update
+them when a job is renamed. A required check that no longer exists blocks every merge.
 
 Before merging, confirm Production CI credentials/build variables, the production
 GitHub OAuth App callback `https://indrax.uk/api/auth/callback/github`, numeric
@@ -368,12 +366,34 @@ on an uploaded version does not prove the active version has those bindings.
 Apply required PostgreSQL migrations through the matching direct migration
 connection as a reviewed release step. Never seed local fixtures remotely. Record
 the active known-good Worker version and a rollback plan compatible with any data
-changes. An eligible independent reviewer approves the PR; the owner makes the
-final merge decision. Merging triggers the gated main push pipeline. There is no
+changes. The owner makes the final merge decision. Merging triggers the gated main push pipeline. There is no
 automatic merge step.
 
 After deployment, confirm the actual active version, production canonical origins,
 OAuth and authoring/upload journeys, and inspect errors and CPU in Observability.
+
+### Roll back production
+
+The [Roll back production](../.github/workflows/rollback.yml) workflow restores a
+version that recently served all production traffic, without a build or a release:
+
+1. Run it on `main` with no inputs to list the recent deployments. The run summary of
+   the failed release also names the version it replaced; after a rerun, use the first
+   attempt's summary.
+2. Run it with `version_id`. This only checks the version; nothing changes.
+3. Run it again with a one-line `reason` and `apply` ticked. It rolls back, confirms
+   the active version, then repeats the security and analytics checks. A failed check
+   does not undo the rollback.
+
+Cloudflare refuses a version when a secret has changed since, because restoring it
+would bring the old value back. The workflow never overrides that: fix forward, or
+review the secrets and roll back in the Cloudflare dashboard.
+
+It waits for a deployment in progress and never overlaps one. GitHub keeps only one
+waiting run, so a newer deployment can cancel a waiting rollback and the reverse:
+check that yours ran. The next push to `main`
+replaces the restored version, so fix the cause through `develop` before releasing.
+
 Rollback changes Worker code/configuration; it does not undo PostgreSQL, D1, KV
-or R2 changes. See [release context](public-site-release.md) and
+or R2 changes. Check that the older version works with the current schema first. See [release context](public-site-release.md) and
 [analytics setup](posthog-gateway.md) for domain-specific preparation.

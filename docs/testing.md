@@ -355,10 +355,8 @@ into `main` only, each with its own database. Audit currently reports findings w
 blocking CI. Failure browser artifacts are retained for 14 days. Exact workflow
 settings are authoritative in `.github/workflows/ci.yml` and `release.yml`.
 
-Deployment needs `check` and `sql`, production also needs `e2e`, and both need enabled branch/environment controls. Main also
-requires an eligible reviewer approval, resolved conversations, up-to-date checks
-and a successful Preview environment deployment; new commits dismiss stale
-approvals. See the [development and deployment workflow](development-and-deployment.md)
+Deployment needs `check` and `sql`, and production also needs `e2e` and a successful
+staging deployment of the same revision. See the [development and deployment workflow](development-and-deployment.md)
 for environment setup and release sequence. A green check
 does not authorize shipping a review-only migration. Local package/build success
 also does not prove remote CPU compliance or live OAuth/R2 behavior.
