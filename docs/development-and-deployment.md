@@ -45,7 +45,8 @@ can be added or resharded without changing repository settings. Actions are pinn
 commit SHAs; Dependabot updates the SHA and its version comment together.
 
 `dependency-review` runs on PRs only and fails when the PR itself introduces a
-dependency version with a high or critical advisory. `npm audit` in `check` covers
+dependency version with a high or critical advisory. It is skipped if the repository
+is private, where GitHub charges for it. `npm audit` in `check` covers
 the whole lockfile and only warns. Quality jobs cancel superseded
 runs. Test output, skips and retries determine what was verified; a green local
 subset does not establish live OAuth, remote uploads or production readiness.

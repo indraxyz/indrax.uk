@@ -65,7 +65,9 @@ jobs:
   # the audit above it looks only at what the pull request changes, so an advisory
   # published overnight never stops an unrelated fix.
   dependency-review:
-    if: github.event_name == 'pull_request'
+    # A private repository needs GitHub's paid code security for this, so it is skipped
+    # there. The audit warning in `check` still reports vulnerable packages.
+    if: github.event_name == 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
