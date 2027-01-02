@@ -89,7 +89,7 @@ for (const width of [320, 1280]) {
         await expect(publicButton.locator("svg")).toHaveCount(1)
       }
       const summary = page.getByRole("region", { name: "Posts", exact: true })
-      const all = summary.getByRole("link", { name: /^All posts:/ })
+      const all = summary.getByRole("link", { name: /^All posts \d/ })
       await page.mouse.move(0, 0)
       await expect(all).toHaveCSS("box-shadow", "none")
       await expect(all).toHaveCSS("cursor", "pointer")
@@ -123,7 +123,7 @@ for (const width of [320, 1280]) {
       await expect(shadow).toHaveCSS("opacity", "0")
       expect((await face.boundingBox())!.x).toBeCloseTo(faceBefore.x, 0)
       expect((await face.boundingBox())!.y).toBeCloseTo(faceBefore.y, 0)
-      const continuation = page.getByRole("link", { name: "Edit draft", exact: true })
+      const continuation = page.getByRole("link", { name: /Edit draft$/ })
       await expect(continuation).toHaveAttribute("href", `/admin/posts/edit/${DRAFT_ID}`)
       await expect(continuation).toHaveCSS("box-shadow", "none")
       await expect(
@@ -146,7 +146,7 @@ for (const width of [320, 1280]) {
         ["Drafts", "draft"],
         ["Archived", "archived"],
       ]) {
-        await summary.getByRole("link", { name: new RegExp(`^${label}:`) }).click()
+        await summary.getByRole("link", { name: new RegExp(`^${label} \\d`) }).click()
         await expect(page.getByRole("heading", { name: "Posts", exact: true })).toBeVisible()
         await expect.poll(() => new URL(page.url()).searchParams.get("status") ?? "").toBe(status)
         await expect
@@ -154,7 +154,7 @@ for (const width of [320, 1280]) {
           .toBe(status)
         await page.goto("/admin")
       }
-      await page.getByRole("link", { name: "Edit draft", exact: true }).click()
+      await page.getByRole("link", { name: /Edit draft$/ }).click()
       await expect(page).toHaveURL(new RegExp(`/admin/posts/edit/${DRAFT_ID}$`))
     })
   }
@@ -164,7 +164,7 @@ test("dashboard writing card starts a new post when there is no draft", async ({
   await dashboardFixture(page, false)
   await page
     .getByRole("region", { name: "Continue writing", exact: true })
-    .getByRole("link", { name: "New post", exact: true })
+    .getByRole("link", { name: /New post$/ })
     .click()
   await expect(page).toHaveURL(/\/admin\/posts\/new$/)
 })
@@ -172,7 +172,7 @@ test("dashboard writing card starts a new post when there is no draft", async ({
 test("dashboard card hover respects reduced motion with a stationary face", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await dashboardFixture(page)
-  const card = page.getByRole("link", { name: /^All posts:/ })
+  const card = page.getByRole("link", { name: /^All posts \d/ })
   const face = card.locator('[data-slot="dashboard-card-face"]')
   const before = (await face.boundingBox())!
   await card.hover()

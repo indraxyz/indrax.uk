@@ -1,0 +1,42 @@
+# Posts a new pull request's Preview address. Cloudflare builds the Preview and reports
+# the result, but its comment leaves the address out.
+#
+# The address depends only on the branch, so one comment when the pull request opens is
+# enough. Its own workflow, so that pushes do not start it and no other job can comment.
+name: Preview link
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  comment:
+    # A fork has no Preview, and its token could not comment. Dependabot and release pull
+    # requests have none either; skipping them here saves starting a runner.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'dependabot/') &&
+      github.head_ref != 'develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Comment with the Preview address
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node scripts/preview-comment.mjs "$HEAD_REF" > "$RUNNER_TEMP/comment.md"
+          if [ -s "$RUNNER_TEMP/comment.md" ]; then
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+          fi

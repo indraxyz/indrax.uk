@@ -38,6 +38,16 @@ const RESERVED_PREVIEWS = new Set(["develop", "main", "www"])
 /** A DNS label allows 63 characters, and Cloudflare prepends a deployment ID to some. */
 const MAX_PREVIEW_NAME = 50
 
+/** GitHub Actions owns these. Cloudflare Builds must never deploy them. */
+const ACTIONS_BRANCHES = new Set(["main", "develop"])
+
+/** Dependabot's branches run new third-party code that nobody has read yet, so they get
+ * neither a Preview nor its secrets.
+ * @param {string} branch
+ */
+export const hasPreview = (branch) =>
+  !ACTIONS_BRANCHES.has(branch) && !branch.startsWith("dependabot/")
+
 /** The Preview name of a feature branch, which is also its subdomain.
  * @param {string | undefined} branch
  */

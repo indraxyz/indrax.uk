@@ -350,7 +350,7 @@ loader: transparent fill, soft stroke track, inherited arc color and reduced mot
 
 The check job runs install, formatting/lint/types/unit tests, build without a DB and
 audit. The `sql` job creates a local Compose database, migrates, seeds and runs the
-SQL integration tests. Both run on every PR. The browser suites run on release PRs
+SQL integration tests. Both run on every PR, except that `sql` passes unrun on PRs into `develop` that change only UI or docs. The browser suites run on release PRs
 into `main` only, each with its own database. Audit currently reports findings without
 blocking CI. Failure browser artifacts are retained for 14 days. Exact workflow
 settings are authoritative in `.github/workflows/ci.yml` and `release.yml`.
