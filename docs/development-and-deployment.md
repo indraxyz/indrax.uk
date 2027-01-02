@@ -186,8 +186,9 @@ live version and failure before retrying or choosing rollback.
 
 Every other branch gets its own Preview at `https://<branch>.previews.indrax.uk`, built
 by Cloudflare Workers Builds so that it uses no GitHub Actions minutes. Cloudflare posts
-the link on the pull request. `feat/card` becomes `feat-card`; names over 50 characters
-are cut and end in a hash. Branches that differ only in punctuation or case share one.
+the build result on the pull request, without the address. `feat/card` becomes
+`feat-card`; names over 50 characters are cut and end in a hash. Branches that differ
+only in punctuation or case share one.
 
 - `scripts/cloudflare-preview.mjs` exits without deploying for `main` and `develop`.
   Names that would take a staging or production address are refused. Dependabot branches
@@ -196,6 +197,8 @@ are cut and end in a hash. Branches that differ only in punctuation or case shar
   there changes staging. Cached pages are kept per site address.
 - A branch with a migration that staging lacks stops before it builds. Merge it first.
 - It is public and sends `noindex`. Only the allowed GitHub account can sign in.
+- Sign in at the branch address. Cloudflare also gives every build its own
+  `<hash>.previews.indrax.uk` address, where sign-in stops with "Invalid origin".
 - It does not wait for the GitHub checks, and a failed Preview does not block a merge.
 - The staging deploy deletes Previews of closed pull requests whose branch is gone.
   Remove any other with `npx wrangler preview delete --name <preview>`.
@@ -224,13 +227,15 @@ Do this only after the scripts are on `main`. Connected earlier, Cloudflare woul
 
 3. In the Worker's build settings, enter the commands **before** the first build:
 
-   | Setting                   | Value                       |
-   | ------------------------- | --------------------------- |
-   | Production branch         | `main`                      |
-   | Build command             | `npm run cloudflare:build`  |
-   | Deploy command            | `npm run cloudflare:deploy` |
-   | Preview command           | `npm run cloudflare:deploy` |
-   | Builds for other branches | On                          |
+   | Setting                            | Value                       |
+   | ---------------------------------- | --------------------------- |
+   | Production branch                  | `main`                      |
+   | Builds for non-production branches | On                          |
+   | Build command                      | `npm run cloudflare:build`  |
+   | Deploy command                     | `npm run cloudflare:deploy` |
+   | Version command                    | `npm run cloudflare:deploy` |
+
+   Cloudflare's documentation calls the last one "Preview command".
 
    Add the build variable `NODE_VERSION=24`, and for Previews the build secret
    `MIGRATION_CHECK_DATABASE_URL` with staging's read-only login.
