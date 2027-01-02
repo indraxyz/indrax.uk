@@ -197,6 +197,8 @@ only in punctuation or case share one.
   there changes staging. Cached pages are kept per site address.
 - A branch with a migration that staging lacks stops before it builds. Merge it first.
 - It is public and sends `noindex`. Only the allowed GitHub account can sign in.
+- Sign in at the branch address. Cloudflare also gives every build its own
+  `<hash>.previews.indrax.uk` address, where sign-in stops with "Invalid origin".
 - It does not wait for the GitHub checks, and a failed Preview does not block a merge.
 - The staging deploy deletes Previews of closed pull requests whose branch is gone.
   Remove any other with `npx wrangler preview delete --name <preview>`.
