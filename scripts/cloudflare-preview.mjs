@@ -1,16 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
-import { buildTarget } from "../config/deployment-targets.mjs"
+import { buildTarget, hasPreview } from "../config/deployment-targets.mjs"
 import { wranglerPath } from "./local-cache.mjs"
-
-/** GitHub Actions owns these. Cloudflare Builds must never deploy them. */
-const ACTIONS_BRANCHES = new Set(["main", "develop"])
-
-/** Dependabot's branches run new third-party code that nobody has read yet, so they get
- * neither a Preview nor its secrets.
- * @param {string} branch
- */
-const hasPreview = (branch) => !ACTIONS_BRANCHES.has(branch) && !branch.startsWith("dependabot/")
 
 /** @typedef {{command: string, args: string[], env?: Record<string, string>}} Step */
 
