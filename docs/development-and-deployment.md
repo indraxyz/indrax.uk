@@ -27,7 +27,7 @@ GitHub Actions runs these jobs:
 | Job                  | Runs on                                  | Required coverage                                                                                                                                |
 | -------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `check`              | Every PR, and pushes to `develop`/`main` | Formatting, lint, generated binding/route types, TypeScript, unit tests, production and staging Preview builds with deployment-target validation |
-| `sql`                | Every PR, and pushes to `develop`/`main` | SQL integration against a disposable migrated and seeded database                                                                                |
+| `sql`                | Every PR, and pushes to `develop`/`main` | SQL integration against a disposable migrated and seeded database, skipped as below                                                              |
 | `e2e`                | PRs into `main`                          | Chromium browser/HTTP tests, direct analytics, development hydration and isolated local R2 upload coverage                                       |
 | `release-provenance` | PRs into `main`                          | The source is this repository's `develop`, and staging has verified that exact revision                                                          |
 
@@ -43,6 +43,11 @@ project, `writes` and `runtimes`. They run at the same time, each with its own r
 database and build. Branch rules and production deploys look for `e2e` only, so suites
 can be added or resharded without changing repository settings. Actions are pinned to
 commit SHAs; Dependabot updates the SHA and its version comment together.
+
+On a PR into `develop`, `sql` passes without running when every changed file is one its
+tests never load: `admin/`, `app/`, `components/`, `docs/`, `e2e/`, `public/`, and any
+`.css`, `.md` or `.tsx` file. Update that list in `ci.yml` if an integration test starts
+to import one of them.
 
 `dependency-review` runs on PRs only and fails when the PR itself introduces a
 dependency version with a high or critical advisory. It is skipped if the repository

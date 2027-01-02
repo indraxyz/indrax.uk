@@ -78,7 +78,8 @@ jobs:
 
   # Request budgets, atomic writes and rollback against a real database. Mocked unit
   # tests cannot see these, and unlike the browser suites this is minutes of work, so
-  # it runs on every pull request.
+  # every pull request that could affect them runs it. Releases and pushes always do, so
+  # nothing reaches staging or production without it.
   sql:
     concurrency:
       group: sql-${{ github.ref }}
@@ -91,21 +92,40 @@ jobs:
       DIRECT_DATABASE_URL: postgres://indrax:indrax@127.0.0.1:55432/indrax
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its base, to list what changed.
+          fetch-depth: 2
+
+      # Skips the steps and not the job, so the required check still reports. Only paths
+      # the integration tests never load are listed; anything else runs them.
+      - name: Check whether the change can affect the database
+        id: scope
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if ! grep -qvE '^(admin|app|components|docs|e2e|public)/|\.(css|md|tsx)$' <<< "$files"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=sql::Skipped: nothing here can affect the database tests."
+          fi
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.skip != 'true'
         with:
           node-version: 24
           cache: npm
 
       - run: npm ci
+        if: steps.scope.outputs.skip != 'true'
 
       - name: Start, migrate and seed the database
+        if: steps.scope.outputs.skip != 'true'
         run: |
           npm run db:up
           npm run db:migrate
           npm run db:seed
 
       - name: Check database request budgets and atomic writes
+        if: steps.scope.outputs.skip != 'true'
         run: TEST_DATABASE_URL="$DATABASE_URL" npm run test:integration
 
   deploy:
