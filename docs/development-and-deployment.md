@@ -186,8 +186,9 @@ live version and failure before retrying or choosing rollback.
 
 Every other branch gets its own Preview at `https://<branch>.previews.indrax.uk`, built
 by Cloudflare Workers Builds so that it uses no GitHub Actions minutes. Cloudflare posts
-the link on the pull request. `feat/card` becomes `feat-card`; names over 50 characters
-are cut and end in a hash. Branches that differ only in punctuation or case share one.
+the build result on the pull request, without the address. `feat/card` becomes
+`feat-card`; names over 50 characters are cut and end in a hash. Branches that differ
+only in punctuation or case share one.
 
 - `scripts/cloudflare-preview.mjs` exits without deploying for `main` and `develop`.
   Names that would take a staging or production address are refused. Dependabot branches
