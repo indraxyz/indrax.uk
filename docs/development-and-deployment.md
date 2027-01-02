@@ -224,13 +224,15 @@ Do this only after the scripts are on `main`. Connected earlier, Cloudflare woul
 
 3. In the Worker's build settings, enter the commands **before** the first build:
 
-   | Setting                   | Value                       |
-   | ------------------------- | --------------------------- |
-   | Production branch         | `main`                      |
-   | Build command             | `npm run cloudflare:build`  |
-   | Deploy command            | `npm run cloudflare:deploy` |
-   | Preview command           | `npm run cloudflare:deploy` |
-   | Builds for other branches | On                          |
+   | Setting                            | Value                       |
+   | ---------------------------------- | --------------------------- |
+   | Production branch                  | `main`                      |
+   | Builds for non-production branches | On                          |
+   | Build command                      | `npm run cloudflare:build`  |
+   | Deploy command                     | `npm run cloudflare:deploy` |
+   | Version command                    | `npm run cloudflare:deploy` |
+
+   Cloudflare's documentation calls the last one "Preview command".
 
    Add the build variable `NODE_VERSION=24`, and for Previews the build secret
    `MIGRATION_CHECK_DATABASE_URL` with staging's read-only login.
